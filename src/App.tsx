@@ -3,7 +3,7 @@ import { Check, Sun, UserRound, X } from "lucide-react";
 import type { News, Store } from "./types";
 import { ageAndSign, formatAge } from "./lib/astrology";
 import { iso, isValidIsoDate } from "./lib/dates";
-import { sortNews } from "./lib/newsRanking";
+import { countMatches, sortNews } from "./lib/newsRanking";
 import {
   drawTarot,
   nextHoroscope,
@@ -238,7 +238,17 @@ function mapNewsItem(
   const publisher = splitAt > 0 ? originalTitle.slice(splitAt + 3).trim() : "";
   const title =
     splitAt > 0 ? originalTitle.slice(0, splitAt).trim() : originalTitle;
-  const description = plainText(value.description).slice(0, 1000);
+  // В Google News описание — это список ссылок на другие материалы
+  // (<ol><li>…). Показывать и учитывать его нельзя: это чужие заголовки.
+  const rawDescription = typeof value.description === "string" ? value.description : "";
+  const description = /<ol[\s>]|<ul[\s>]/i.test(rawDescription)
+    ? ""
+    : plainText(rawDescription)
+        // Google News добавляет к описанию служебный хвост.
+        .replace(/\s*Ещё заголовки.*$/i, "")
+        .replace(/\s*Google Новости.*$/i, "")
+        .trim()
+        .slice(0, 1000);
   const publishedAtRaw = safeString(value.pubDate, 100);
   const publishedTimestamp = Date.parse(publishedAtRaw);
   const publishedAt = Number.isFinite(publishedTimestamp)
@@ -371,7 +381,9 @@ export default function App() {
     let timedOut = false;
     setNewsState("loading");
     const feedUrl = "https://news.google.com/rss?hl=ru&gl=RU&ceid=RU:ru";
-    const proxyUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}`;
+    // count=30: без него прокси отдаёт только 10 материалов, и подборке
+    // не из чего выбирать под интересы пользователя.
+    const proxyUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}&count=30`;
     const timeout = window.setTimeout(() => {
       if (!active) return;
       timedOut = true;
@@ -394,9 +406,11 @@ export default function App() {
         const mapped = items
           .map((item, index) => mapNewsItem(item, index, feedTitle))
           .filter((item): item is News => item !== null);
+        // Держим всю ленту (до 30 материалов), а не первые 8: иначе смена
+        // интересов не может «поднять» подходящие новости в начало подборки.
         const unique = [
           ...new Map(mapped.map((item) => [item.url, item])).values(),
-        ].slice(0, 8);
+        ].slice(0, 30);
         setNews(unique);
         setNewsState(unique.length ? "ready" : "empty");
       })
@@ -496,6 +510,15 @@ export default function App() {
     }
   };
 
+  /** Интересы применяются сразу: подборка пересчитывается под модальным окном. */
+  const toggleInterestLive = (interest: string) => {
+    const next = profileDraft.interests.includes(interest)
+      ? profileDraft.interests.filter((item) => item !== interest)
+      : [...profileDraft.interests, interest];
+    setProfileDraft({ ...profileDraft, interests: next });
+    update({ profile: { ...store.profile, interests: next } });
+  };
+
   const saveProfile = () => {
     if (
       profileDraft.birthDate &&
@@ -568,7 +591,13 @@ export default function App() {
             onClick={openProfile}
             aria-label="Открыть профиль"
           >
-            <UserRound size={16} />
+            {store.profile.name ? (
+              <span className="profile-action-initial" aria-hidden="true">
+                {store.profile.name.trim()[0]?.toUpperCase()}
+              </span>
+            ) : (
+              <UserRound size={16} />
+            )}
             <span>Профиль</span>
           </button>
         </div>
@@ -656,6 +685,7 @@ export default function App() {
             profile={store.profile}
             feedback={store.feedback}
             onRetry={() => setNewsReload((value) => value + 1)}
+            onRefresh={() => setNewsReload((value) => value + 1)}
             onFeedback={setFeedback}
             onReset={() => update({ feedback: {} })}
             onInterests={() => {
@@ -771,30 +801,48 @@ export default function App() {
                   }
                   aria-pressed={profileDraft.interests.includes(item)}
                   onClick={() =>
-                    setProfileDraft({
-                      ...profileDraft,
-                      interests: profileDraft.interests.includes(item)
-                        ? profileDraft.interests.filter(
-                            (interest) => interest !== item,
-                          )
-                        : [...profileDraft.interests, item],
-                    })
+                    modal === "interests"
+                      ? toggleInterestLive(item)
+                      : setProfileDraft({
+                          ...profileDraft,
+                          interests: profileDraft.interests.includes(item)
+                            ? profileDraft.interests.filter(
+                                (interest) => interest !== item,
+                              )
+                            : [...profileDraft.interests, item],
+                        })
                   }
                 >
                   {item}
                 </button>
               ))}
             </div>
+            {modal === "interests" ? (
+              <p className="interest-hint" aria-live="polite">
+                {store.profile.interests.length === 0
+                  ? "Пока не выбран ни один интерес — лента идёт по свежести."
+                  : `Совпадает с интересами: ${countMatches(news, store.profile.interests)} из ${news.length} материалов. Подборка обновляется сразу.`}
+              </p>
+            ) : null}
             <div className="modal-footer">
               <button
                 className="secondary-button"
-                onClick={() => setModal(null)}
+                onClick={() => {
+                  if (modal === "interests") {
+                    setProfileDraft(store.profile);
+                    setModal(null);
+                    return;
+                  }
+                  setModal(null);
+                }}
               >
-                Отмена
+                {modal === "interests" ? "Готово" : "Отмена"}
               </button>
-              <button className="primary-button" onClick={saveProfile}>
-                Сохранить
-              </button>
+              {modal === "profile" ? (
+                <button className="primary-button" onClick={saveProfile}>
+                  Сохранить
+                </button>
+              ) : null}
             </div>
           </div>
         </div>

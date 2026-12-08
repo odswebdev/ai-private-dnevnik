@@ -269,8 +269,7 @@ describe("dashboard scenarios", () => {
     await screen.findByRole("link", { name: "Новый городской проект" });
 
     expect(
-      screen.getByRole("button", { name: "Открыть настройки профиля" })
-        .textContent,
+      screen.getByRole("button", { name: "Добавить профиль" }).textContent,
     ).toContain("Добавить профиль");
 
     await user.click(screen.getByRole("button", { name: "Открыть профиль" }));
@@ -326,6 +325,55 @@ describe("dashboard scenarios", () => {
     await user.click(dice);
     await user.click(dice);
     expect(within(panel).getByText(/История дня: [1-6] · [1-6]/)).toBeTruthy();
+  });
+
+  it("recalculates the feed immediately when an interest is toggled", async () => {
+    const user = userEvent.setup();
+    mockFeed([
+      {
+        guid: "tech",
+        title: "Xiaomi выпустила новый смартфон - IXBT",
+        link: "https://ixbt.com/1",
+        author: "",
+        pubDate: new Date().toISOString(),
+        description: "<p>Гаджеты и технологии</p>",
+      },
+      {
+        guid: "sport",
+        title: "Зенит выиграл матч чемпионата - Спорт-Экспресс",
+        link: "https://sport-express.ru/1",
+        author: "",
+        pubDate: new Date().toISOString(),
+        description: "<p>Футбольный матч</p>",
+      },
+    ]);
+    // стартуем с интересом «Культура»: ни одна новость под него не подходит
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ profile: { interests: ["Культура"] } }),
+    );
+    render(<App />);
+    const list = await screen.findByLabelText("Список новостей");
+    const titles = () =>
+      within(list)
+        .getAllByRole("link")
+        .map((link) => link.textContent);
+
+    expect(titles()[0]).toContain("Xiaomi");
+
+    await user.click(
+      screen.getByRole("button", { name: "Настроить интересы" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Спорт" }));
+
+    // подборка пересчитывается сразу, без кнопки «Сохранить»
+    expect(within(dialog).getByText(/Подборка обновляется сразу/)).toBeTruthy();
+    expect(titles()[0]).toContain("Зенит");
+    expect(screen.getByText(/Интерес: Спорт/)).toBeTruthy();
+
+    await user.click(within(dialog).getByRole("button", { name: "Готово" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("explains why each news item is ranked where it is", async () => {

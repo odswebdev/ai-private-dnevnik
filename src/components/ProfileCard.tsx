@@ -1,4 +1,4 @@
-import { ChevronRight, UserRound } from "lucide-react";
+import { ChevronRight, Plus, Sparkles } from "lucide-react";
 import type { Profile } from "../types";
 import { ageAndSign, formatAge } from "../lib/astrology";
 import { formatDate } from "../lib/dates";
@@ -8,6 +8,8 @@ type Props = { profile: Profile; onOpen: () => void };
 export function ProfileCard({ profile, onOpen }: Props) {
   const meta = ageAndSign(profile.birthDate);
   const age = formatAge(meta.age);
+  const filled = Boolean(profile.name || profile.birthDate);
+  const initial = profile.name?.trim()?.[0]?.toUpperCase();
 
   const details = [
     age,
@@ -19,30 +21,34 @@ export function ProfileCard({ profile, onOpen }: Props) {
     .filter(Boolean)
     .join(" · ");
 
+  const secondLine = filled
+    ? details ||
+      (profile.birthDate
+        ? "Возраст и знак зодиака появятся после сохранения"
+        : "Добавьте дату рождения")
+    : "Дата рождения, знак зодиака и интересы";
+
   const title = profile.birthDate
     ? `Профиль: ${profile.name || "без имени"} · дата рождения ${formatDate(profile.birthDate)}`
     : "Профиль не заполнен: укажите имя и дату рождения";
 
   return (
     <button
-      className="profile-pill"
+      className={`profile-pill${filled ? "" : " profile-pill--empty"}`}
       onClick={onOpen}
-      aria-label="Открыть настройки профиля"
+      aria-label={
+        filled ? "Открыть настройки профиля" : "Добавить профиль"
+      }
       title={title}
     >
       <div className="avatar" aria-hidden="true">
-        {profile.name?.[0]?.toUpperCase() || <UserRound size={16} />}
+        {initial ?? (filled ? <Sparkles size={17} /> : <Plus size={18} />)}
       </div>
-      <div>
+      <div className="profile-text">
         <strong>{profile.name || "Добавить профиль"}</strong>
-        <span>
-          {details ||
-            (profile.birthDate
-              ? "Возраст и знак зодиака появятся после сохранения"
-              : "Дата рождения и интересы")}
-        </span>
+        <span>{secondLine}</span>
       </div>
-      <ChevronRight size={17} aria-hidden="true" />
+      <ChevronRight className="profile-chevron" size={17} aria-hidden="true" />
     </button>
   );
 }

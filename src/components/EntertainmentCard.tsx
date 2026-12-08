@@ -1,4 +1,4 @@
-import { Coffee, Moon, Sparkles, Star } from "lucide-react";
+import { Coffee, Dices, Moon, Sparkles, Star } from "lucide-react";
 import { Card } from "./Card";
 import type { Store } from "../types";
 import { tarotReading } from "../lib/entertainment";
@@ -41,20 +41,21 @@ export function EntertainmentCard({
       </p>
       <div className="entertainment-grid">
         <div className="entertainment-block horoscope">
-          <div className="ent-icon" aria-hidden="true">
-            <Star size={18} />
-          </div>
-          <div>
-            <strong>Гороскоп{sign ? ` · ${sign}` : ""}</strong>
-            <span>
-              {store.horoscope[selected] ||
-                "Посмотри подсказку для выбранного дня"}
+          <div className="ent-head">
+            <span className="ent-icon" aria-hidden="true">
+              <Star size={17} />
             </span>
-            <small className="rule-note">
-              Текст зависит от знака и даты. «Обновить» выдаёт следующий вариант
-              из 24 — они идут по кругу.
-            </small>
+            <strong>Гороскоп{sign ? ` · ${sign}` : ""}</strong>
           </div>
+          <span
+            key={store.horoscope[selected] || "empty"}
+            className="horoscope-reveal"
+          >
+            {store.horoscope[selected] || "Посмотри подсказку для выбранного дня"}
+          </span>
+          <small className="rule-note">
+            Зависит от знака и даты. «Обновить» — следующий из 24 вариантов.
+          </small>
           <button
             className="outline-button"
             onClick={() => onEntertainment("horoscope")}
@@ -62,18 +63,19 @@ export function EntertainmentCard({
             {store.horoscope[selected] ? "Обновить" : "Открыть"}
           </button>
         </div>
+
         <div className="entertainment-block tarot">
-          <div className="ent-icon" aria-hidden="true">
-            <Moon size={18} />
-          </div>
-          <div>
-            <strong>Карта дня</strong>
-            <span>
-              {tarot
-                ? `«${tarot.name}»${tarot.reversed ? " (перевёрнутая)" : ""} — ${tarot.meaning}`
-                : "Вытяни карту, когда захочется"}
+          <div className="ent-head">
+            <span className="ent-icon" aria-hidden="true">
+              <Moon size={17} />
             </span>
+            <strong>Карта дня</strong>
           </div>
+          <span key={store.tarot[selected] || "empty"} className="tarot-reveal">
+            {tarot
+              ? `«${tarot.name}»${tarot.reversed ? " (перевёрнутая)" : ""} — ${tarot.meaning}`
+              : "Вытяни карту, когда захочется"}
+          </span>
           <button
             className="outline-button"
             onClick={() => onEntertainment("tarot")}
@@ -81,43 +83,51 @@ export function EntertainmentCard({
             {tarot ? "Вытянуть ещё" : "Вытянуть карту"}
           </button>
         </div>
+
         <div className="entertainment-block affirmation">
-          <div className="ent-icon" aria-hidden="true">
-            <Sparkles size={18} />
-          </div>
-          <div>
-            <strong>Установка дня</strong>
-            <span>
-              {affirmation || "Поддерживающая мысль для выбранной даты"}
+          <div className="ent-head">
+            <span className="ent-icon" aria-hidden="true">
+              <Sparkles size={17} />
             </span>
+            <strong>Установка дня</strong>
           </div>
+          <span key={affirmation || "empty"} className="affirmation-reveal">
+            {affirmation || "Поддерживающая мысль для выбранной даты"}
+          </span>
           <button className="outline-button" onClick={onAffirmation}>
             {affirmation ? "Другая мысль" : "Открыть установку"}
           </button>
         </div>
+
         <div className="dice-block">
-          <div>
-            <strong>Кубик решений</strong>
-            <span>
-              {lastDice
-                ? `Последний бросок: ${lastDice}`
-                : "Случайное число от 1 до 6"}
+          <div className="ent-head">
+            <span className="ent-icon" aria-hidden="true">
+              <Dices size={17} />
             </span>
-            {lastRolls.length > 1 && (
-              <small className="rule-note">
-                История дня: {lastRolls.join(" · ")}
-              </small>
-            )}
-            <small className="rule-note">
-              Каждый бросок случаен и сохраняется по выбранной дате.
-            </small>
+            <strong>Кубик решений</strong>
           </div>
+          <span>
+            {lastDice
+              ? `Последний бросок: ${lastDice}`
+              : "Случайное число от 1 до 6"}
+          </span>
+          {lastRolls.length > 1 && (
+            <small className="rule-note">
+              История дня: {lastRolls.join(" · ")}
+            </small>
+          )}
+          <small className="rule-note">
+            Бросок случаен и сохраняется по выбранной дате.
+          </small>
           <button
             className="dice-button"
             onClick={() => onEntertainment("dice")}
             aria-label="Бросить кубик"
+            title="Бросить кубик"
           >
-            {lastDice || "—"}
+            <span key={`roll-${rolls.length}`} className="dice-value">
+              {lastDice || "—"}
+            </span>
           </button>
         </div>
       </div>

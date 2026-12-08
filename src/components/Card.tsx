@@ -8,6 +8,8 @@ type CardProps = {
   eyebrow?: string;
   icon?: ReactNode;
   actions?: ReactNode;
+  /** "inline" — иконка стоит рядом с заголовком, "end" — справа в шапке. */
+  iconPosition?: "inline" | "end";
 };
 
 export function Card({
@@ -18,8 +20,12 @@ export function Card({
   eyebrow,
   icon,
   actions,
+  iconPosition = "inline",
 }: CardProps) {
   const titleId = id ? `${id}-title` : undefined;
+  const inlineIcon = iconPosition === "inline" && icon;
+  const endIcon = iconPosition === "end" && icon;
+
   return (
     <article
       id={id}
@@ -28,17 +34,20 @@ export function Card({
     >
       {(title || eyebrow || icon || actions) && (
         <div className="card-heading">
-          <div>
-            {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-            {title && <h2 id={titleId}>{title}</h2>}
+          <div className="card-title-group">
+            <div>
+              {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+              <div className="card-title-line">
+                {inlineIcon}
+                {title && <h2 id={titleId}>{title}</h2>}
+              </div>
+            </div>
           </div>
-          {actions && icon ? (
+          {(endIcon || actions) && (
             <div className="card-tools">
-              {icon}
+              {endIcon}
               {actions}
             </div>
-          ) : (
-            actions || icon
           )}
         </div>
       )}

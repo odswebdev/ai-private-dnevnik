@@ -4,6 +4,7 @@ import {
   RefreshCw,
   ThumbsDown,
   ThumbsUp,
+  Trash2,
 } from "lucide-react";
 import { Card } from "./Card";
 import { EmptyState } from "./EmptyState";
@@ -18,6 +19,7 @@ type Props = {
   profile: Profile;
   feedback: Feedback;
   onRetry: () => void;
+  onRefresh: () => void;
   onFeedback: (id: string, value: "like" | "dislike") => void;
   onReset: () => void;
   onInterests: () => void;
@@ -40,30 +42,22 @@ function formatHours(hours: number) {
   return `${rounded} ч назад`;
 }
 
-function formatNewsCount(count: number) {
-  const lastTwo = count % 100;
-  const last = count % 10;
-  const noun =
-    lastTwo >= 11 && lastTwo <= 14
-      ? "материалов"
-      : last === 1
-        ? "материал"
-        : last >= 2 && last <= 4
-          ? "материала"
-          : "материалов";
-  return `${count} ${noun}`;
-}
-
 export function NewsFeed({
   news,
   state,
   profile,
   feedback,
   onRetry,
+  onRefresh,
   onFeedback,
   onReset,
   onInterests,
 }: Props) {
+  const visible = news.slice(0, 7);
+  const matchedCount = news.filter((article) =>
+    rankNews(article, profile, feedback).matchedInterest,
+  ).length;
+
   return (
     <Card
       id="news"
@@ -72,22 +66,35 @@ export function NewsFeed({
       title="Новости"
       icon={<Newspaper className="muted-icon" size={20} aria-hidden="true" />}
       actions={
-        <button
-          className="text-button"
-          type="button"
-          onClick={onReset}
-          aria-label="Сбросить адаптацию новостей"
-          title="Сбросить адаптацию"
-        >
-          <RefreshCw size={14} aria-hidden="true" />
-          <span>Сбросить адаптацию</span>
-        </button>
+        <>
+          <button
+            className={`text-button${state === "loading" ? " is-loading" : ""}`}
+            type="button"
+            onClick={onRefresh}
+            aria-label="Обновить новости"
+            title="Обновить ленту"
+            disabled={state === "loading"}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>Обновить</span>
+          </button>
+          <button
+            className="text-button"
+            type="button"
+            onClick={onReset}
+            aria-label="Сбросить адаптацию новостей"
+            title="Сбросить адаптацию"
+          >
+            <Trash2 size={14} aria-hidden="true" />
+            <span>Сбросить адаптацию</span>
+          </button>
+        </>
       }
     >
       <div className="news-meta">
         <span aria-live="polite">
           {state === "ready"
-            ? formatNewsCount(news.length)
+            ? `Показано ${visible.length} из ${news.length} · по интересам: ${matchedCount}`
             : state === "loading"
               ? "Загружаем новости на русском…"
               : state === "empty"
@@ -121,7 +128,7 @@ export function NewsFeed({
       )}
       {state === "ready" && (
         <div className="news-list" aria-label="Список новостей">
-          {news.map((article) => {
+          {visible.map((article) => {
             const ranking = rankNews(article, profile, feedback);
             const reasons = [
               ranking.matchedInterest && `Интерес: ${ranking.matchedInterest}`,
@@ -134,7 +141,7 @@ export function NewsFeed({
             ].filter(Boolean);
             return (
               <article
-                className="news-item"
+                className={`news-item${ranking.matchedInterest ? " news-item--matched" : ""}`}
                 key={article.id}
                 title={`Релевантность ${ranking.score.toFixed(1)}: интерес ${ranking.matchedInterest ? "+6" : "0"}, свежесть +${ranking.freshness.toFixed(1)}, реакции ${ranking.reaction > 0 ? "+4" : ranking.reaction < 0 ? "−6" : "0"}`}
               >

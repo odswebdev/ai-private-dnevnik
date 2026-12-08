@@ -7,6 +7,7 @@ import {
   monthDays,
   sortNews,
 } from "./utils";
+import { countMatches, matchInterest } from "./lib/newsRanking";
 import {
   drawTarot,
   horoscopeOptions,
@@ -126,5 +127,42 @@ describe("entertainment generators", () => {
     expect(reading.name).toBe("Солнце");
     expect(reading.reversed).toBe(true);
     expect(reading.meaning).toContain("Радость");
+  });
+});
+
+describe("interest matching", () => {
+  const article = (title: string, description = "", category = "Россия"): News => ({
+    id: title,
+    title,
+    source: "Тест",
+    url: "https://example.com",
+    category,
+    description,
+    publishedAt: new Date().toISOString(),
+  });
+
+  it("matches interests by keywords in title and description", () => {
+    expect(
+      matchInterest(article("Зенит победил в матче чемпионата"), ["Спорт"]),
+    ).toBe("Спорт");
+    expect(
+      matchInterest(article("Xiaomi показала новый смартфон"), ["Технологии"]),
+    ).toBe("Технологии");
+    expect(
+      matchInterest(article("Премьера фильма прошла в столице"), ["Кино"]),
+    ).toBe("Кино");
+    expect(
+      matchInterest(article("Учёные описали новый вид"), ["Наука"]),
+    ).toBe("Наука");
+    expect(matchInterest(article("Курс рубля вырос"), ["Спорт"])).toBeUndefined();
+  });
+
+  it("counts matching articles for the live hint", () => {
+    const news = [
+      article("Матч закончился вничью"),
+      article("Курс рубля вырос"),
+    ];
+    expect(countMatches(news, ["Спорт"])).toBe(1);
+    expect(countMatches(news, [])).toBe(0);
   });
 });
