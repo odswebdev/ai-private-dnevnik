@@ -241,7 +241,7 @@ export function tarotReading(value: string): {
   };
 }
 
-export const affirmations = [
+const affirmations = [
   "Ты уже достаточно далеко, чтобы продолжать.",
   "Маленький шаг тоже считается.",
   "Оставь место для того, что радует.",

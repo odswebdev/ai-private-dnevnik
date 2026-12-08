@@ -38,15 +38,3 @@ export function monthDays(view: Date) {
     ),
   ];
 }
-
-export function daysAgo(value: string, amount: number, now = new Date()) {
-  if (!isValidIsoDate(value) || !Number.isFinite(amount) || amount < 1)
-    return false;
-  const date = new Date(`${value}T12:00:00`);
-  const cutoff = new Date(now);
-  cutoff.setHours(0, 0, 0, 0);
-  cutoff.setDate(cutoff.getDate() - amount + 1);
-  const end = new Date(now);
-  end.setHours(23, 59, 59, 999);
-  return date >= cutoff && date <= end;
-}

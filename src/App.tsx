@@ -625,29 +625,31 @@ export default function App() {
           </aside>
         </section>
         <section className="dashboard-grid" aria-label="Панель на день">
-          <CalendarCard
-            selected={selected}
-            today={today}
-            view={view}
-            logs={store.logs}
-            onSelect={setSelected}
-            onViewChange={setView}
-            onToday={() => {
-              setSelected(today);
-              setView(new Date(`${today}T12:00:00`));
-            }}
-          />
-          <HabitsCard
-            selected={selected}
-            habits={store.habits}
-            logs={dayLogs}
-            history={history}
-            draft={habitDraft}
-            onDraftChange={setHabitDraft}
-            onAdd={addHabit}
-            onToggle={toggleHabit}
-            onDelete={deleteHabit}
-          />
+          <div className="dashboard-rail">
+            <CalendarCard
+              selected={selected}
+              today={today}
+              view={view}
+              logs={store.logs}
+              onSelect={setSelected}
+              onViewChange={setView}
+              onToday={() => {
+                setSelected(today);
+                setView(new Date(`${today}T12:00:00`));
+              }}
+            />
+            <HabitsCard
+              selected={selected}
+              habits={store.habits}
+              logs={dayLogs}
+              history={history}
+              draft={habitDraft}
+              onDraftChange={setHabitDraft}
+              onAdd={addHabit}
+              onToggle={toggleHabit}
+              onDelete={deleteHabit}
+            />
+          </div>
           <NewsFeed
             news={dayNews}
             state={newsState}

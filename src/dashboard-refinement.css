@@ -168,3 +168,50 @@
     min-height: 94px;
   }
 }
+
+/* Левая колонка — единый вертикальный рельс: календарь и привычки идут
+   друг за другом, без пустот, которые появлялись при растягивании рядов
+   высокой карточкой новостей. */
+.dashboard-rail {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.news-card {
+  grid-column: 2;
+  grid-row: 1;
+}
+.astro-card {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+@media (max-width: 760px) {
+  /* На узком экране рельс «растворяется», и плитки снова становятся
+     прямыми элементами колонки. */
+  .dashboard-rail {
+    display: contents;
+  }
+}
+
+/* Промежуточные ширины (760–1080 px): заголовок получает всю строку,
+   плитка профиля и сводка дня встают под ним в два столбца. */
+@media (max-width: 1080px) and (min-width: 761px) {
+  .intro {
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 14px 16px;
+  }
+  .intro > div:first-child {
+    flex: 1 1 100%;
+  }
+  .profile-pill {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+  .day-overview {
+    flex: 1 1 260px;
+  }
+}
