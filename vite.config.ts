@@ -15,6 +15,9 @@ export default defineConfig({
     strictPort: true,
     allowedHosts: [".e2b.app"],
   },
+  // Относительные пути к ассетам: сборку можно открыть и с GitHub Pages
+  // по адресу /<репозиторий>/, и просто из папки dist.
+  base: "./",
   build: {
     target: "es2020",
   },

@@ -74,7 +74,7 @@ export function NewsFeed({
   return (
     <Card
       id="news"
-      className="news-card"
+      className={`news-card${state === "ready" ? " news-card--tall" : ""}`}
       eyebrow="РОССИЙСКИЕ ИЗДАНИЯ"
       title="Новости"
       icon={<Newspaper className="muted-icon" size={20} aria-hidden="true" />}

@@ -1,36 +1,46 @@
-import type { RefObject } from "react";
+import type { CSSProperties, RefObject } from "react";
 import { Check, ListChecks, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Card } from "./Card";
 import { EmptyState } from "./EmptyState";
 import { formatDate } from "../lib/dates";
-import type { Habit } from "../types";
+import { rhythm as buildRhythm } from "../lib/habits";
+import type { Habit, Logs } from "../types";
 
 type Props = {
   inputRef?: RefObject<HTMLInputElement | null>;
   selected: string;
+  today: string;
   habits: Habit[];
   logs: Record<string, boolean>;
+  allLogs: Logs;
   history: { week: number; month: number };
+  streak: number;
   draft: string;
   onDraftChange: (value: string) => void;
   onAdd: () => void;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
+  onSelectDay: (date: string) => void;
 };
 
 export function HabitsCard({
   inputRef,
   selected,
+  today,
   habits,
   logs,
+  allLogs,
   history,
+  streak,
   draft,
   onDraftChange,
   onAdd,
   onToggle,
   onDelete,
+  onSelectDay,
 }: Props) {
   const completed = habits.filter((habit) => logs[habit.id]).length;
+  const rhythm = buildRhythm(allLogs, habits, selected);
 
   return (
     <Card
@@ -48,11 +58,12 @@ export function HabitsCard({
           </span>
         </>
       }
-      icon={<ListChecks className="muted-icon" size={21} aria-hidden="true" />}
+      icon={<ListChecks className="muted-icon" size={18} aria-hidden="true" />}
     >
       <div className="habit-history" aria-label="История выполнений">
         <span>За 7 дней: {history.week}</span>
         <span>За 30 дней: {history.month}</span>
+        {streak > 0 && <span>Серия: {streak} дн.</span>}
       </div>
       <div className="habit-list">
         {habits.length === 0 && (
@@ -67,15 +78,12 @@ export function HabitsCard({
               <button
                 className="check-button"
                 type="button"
-                style={{
-                  borderColor: habit.color,
-                  background: done ? habit.color : undefined,
-                }}
+                style={{ "--habit-color": habit.color } as CSSProperties}
                 onClick={() => onToggle(habit.id)}
                 aria-label={`${done ? "Снять отметку" : "Отметить"}: ${habit.title}`}
                 aria-pressed={done}
               >
-                {done && <Check size={15} aria-hidden="true" />}
+                {done && <Check size={14} aria-hidden="true" />}
               </button>
               <span>{habit.title}</span>
               <button
@@ -84,12 +92,45 @@ export function HabitsCard({
                 onClick={() => onDelete(habit.id)}
                 aria-label={`Удалить привычку: ${habit.title}`}
               >
-                <Trash2 size={15} aria-hidden="true" />
+                <Trash2 size={14} aria-hidden="true" />
               </button>
             </div>
           );
         })}
       </div>
+
+      {habits.length > 0 && (
+        <div className="rhythm">
+          <div className="rhythm-head">
+            <span>Ритм недели</span>
+            <span>{rhythm.reduce((sum, day) => sum + day.done, 0)} отметок</span>
+          </div>
+          <div className="rhythm-bars" role="group" aria-label="Ритм за семь дней">
+            {rhythm.map((day) => {
+              const ratio = day.total ? day.done / day.total : 0;
+              return (
+                <button
+                  type="button"
+                  key={day.date}
+                  className="rhythm-day"
+                  data-selected={day.date === selected}
+                  data-last={day.date === today}
+                  onClick={() => onSelectDay(day.date)}
+                  aria-label={day.label}
+                  aria-pressed={day.date === selected}
+                  title={day.label}
+                >
+                  <span className="rhythm-bar" aria-hidden="true">
+                    <i style={{ height: `${Math.max(ratio * 100, 4)}%` }} />
+                  </span>
+                  <small aria-hidden="true">{day.weekday}</small>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="add-habit">
         <input
           ref={inputRef}

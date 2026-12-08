@@ -462,6 +462,88 @@ describe("интерактив и устойчивость", () => {
     expect(document.querySelector(".celebration")).toBeTruthy();
   });
 
+  it("удаление привычки можно отменить из уведомления", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    await user.type(
+      screen.getByRole("textbox", { name: "Новая привычка" }),
+      "Прогулка{Enter}",
+    );
+    await user.click(screen.getByRole("button", { name: "Отметить: Прогулка" }));
+    await user.click(
+      screen.getByRole("button", { name: "Удалить привычку: Прогулка" }),
+    );
+    expect(screen.queryByRole("button", { name: /Прогулка$/ })).toBeNull();
+
+    const undo = screen.getByRole("button", { name: "Отменить" });
+    await user.click(undo);
+
+    // Привычка вернулась вместе с отметкой на выбранный день.
+    expect(
+      screen.getByRole("button", { name: "Снять отметку: Прогулка" }),
+    ).toBeTruthy();
+  });
+
+  it("переключает тему, запоминает выбор и сообщает его скринридеру", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+
+    const toggle = screen.getByRole("button", { name: /Включить тёмную тему/ });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    await user.click(toggle);
+
+    expect(document.documentElement.dataset.theme).toBe("night");
+    expect(localStorage.getItem("my-day-theme")).toBe("night");
+    const back = screen.getByRole("button", { name: /Включить светлую тему/ });
+    expect(back.getAttribute("aria-pressed")).toBe("true");
+
+    await user.click(back);
+    expect(document.documentElement.dataset.theme).toBe("paper");
+    expect(localStorage.getItem("my-day-theme")).toBe("paper");
+  });
+
+  it("полоски ритма показывают прогресс дней и переключают дату", async () => {
+    const user = userEvent.setup();
+    const today = iso(new Date());
+    const yesterday = iso(
+      new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 1),
+    );
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        profile: { name: "Аня", birthDate: "1995-07-25", interests: ["Наука"] },
+        habits: [
+          { id: "h1", title: "Разминка", color: "#a8402a", createdAt: today },
+          { id: "h2", title: "Чтение", color: "#3d5c48", createdAt: today },
+        ],
+        logs: { [today]: { h1: true }, [yesterday]: { h1: true, h2: true } },
+        feedback: {},
+        tarot: {},
+        horoscope: {},
+        affirmations: {},
+        dice: {},
+      }),
+    );
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+
+    const rhythmGroup = within(document.getElementById("habits")!).getByRole(
+      "group",
+      { name: "Ритм за семь дней" },
+    );
+    expect(within(rhythmGroup).getAllByRole("button")).toHaveLength(7);
+    expect(screen.getByText("Серия: 1 дн.")).toBeTruthy();
+
+    await user.click(
+      within(rhythmGroup).getByRole("button", {
+        name: /2 из 2 привычек/,
+      }),
+    );
+    expect(screen.getByText("ВЫБРАННЫЙ ДЕНЬ")).toBeTruthy();
+  });
+
   it("смена дня не запускает конфетти для уже закрытого дня", async () => {
     const user = userEvent.setup();
     const today = new Date();

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Sun, UserRound, X } from "lucide-react";
+import { Check, Moon, Sun, UserRound, X } from "lucide-react";
 import type { News, Store } from "./types";
 import { ageAndSign, formatAge } from "./lib/astrology";
 import { iso, isValidIsoDate } from "./lib/dates";
@@ -20,7 +20,9 @@ import {
   useActiveSection,
   usePrefersReducedMotion,
   useScrolled,
+  useTheme,
 } from "./hooks/useUi";
+import { streak as habitStreak } from "./lib/habits";
 
 const KEY = "my-day-dashboard-v1";
 const interests = [
@@ -33,7 +35,8 @@ const interests = [
   "Музыка",
   "Бизнес",
 ];
-const palette = ["#c7ff43", "#72e5ff", "#c19bff", "#ff9b79", "#f4d35e"];
+/** Спокойная палитра привычек: терракота, шалфей, охра, слива. */
+const palette = ["#a8402a", "#3d5c48", "#8a6218", "#6a4162", "#2b5b6e"];
 type RecordValue = Record<string, unknown>;
 type NewsFeedResponse = {
   status?: unknown;
@@ -309,6 +312,12 @@ export default function App() {
   const [modal, setModal] = useState<"profile" | "interests" | null>(null);
   const [profileDraft, setProfileDraft] = useState(store.profile);
   const [notice, setNotice] = useState("");
+  // Последнее удаление: даём шанс передумать прямо из тоста.
+  const [undoDelete, setUndoDelete] = useState<{
+    habit: Store["habits"][number];
+    index: number;
+    logs: Store["logs"];
+  } | null>(null);
   const [celebrate, setCelebrate] = useState(false);
   const previousComplete = useRef<boolean | null>(null);
   const celebrationDay = useRef(selected);
@@ -355,6 +364,7 @@ export default function App() {
   const activeSection = useActiveSection(sectionIds);
   const scrolled = useScrolled();
   const reducedMotion = usePrefersReducedMotion();
+  const { theme, toggle: toggleTheme } = useTheme();
 
   // Конфетти, когда все привычки дня отмечены — по одному разу на переход.
   useEffect(() => {
@@ -405,13 +415,19 @@ export default function App() {
   }, [modal, today, reducedMotion]);
 
   // Подсветка плитки под курсором (CSS-переменные читает visual-polish.css).
+  const pointerFrame = useRef(0);
   const handlePointerMove = (event: React.PointerEvent<HTMLElement>) => {
-    if (reducedMotion) return;
-    const card = (event.target as HTMLElement).closest<HTMLElement>(".card");
+    if (reducedMotion || pointerFrame.current) return;
+    const { clientX, clientY, target } = event;
+    const card = (target as HTMLElement).closest<HTMLElement>(".card");
     if (!card) return;
-    const rect = card.getBoundingClientRect();
-    card.style.setProperty("--pointer-x", `${event.clientX - rect.left}px`);
-    card.style.setProperty("--pointer-y", `${event.clientY - rect.top}px`);
+    // Один кадр — одно обновление: подсветка не тормозит прокрутку.
+    pointerFrame.current = window.requestAnimationFrame(() => {
+      pointerFrame.current = 0;
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty("--pointer-x", `${clientX - rect.left}px`);
+      card.style.setProperty("--pointer-y", `${clientY - rect.top}px`);
+    });
   };
 
   useEffect(() => {
@@ -542,12 +558,24 @@ export default function App() {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(""), 2800);
+    const timer = window.setTimeout(
+      () => {
+        setNotice("");
+        setUndoDelete(null);
+      },
+      undoDelete ? 6000 : 2800,
+    );
     return () => window.clearTimeout(timer);
-  }, [notice]);
+  }, [notice, undoDelete]);
 
   const update = (patch: Partial<Store>) =>
     setStore((previous) => ({ ...previous, ...patch }));
+
+  /** Единая точка показа уведомлений: любое новое сообщение сбрасывает «Отменить». */
+  const notify = (message: string, keepUndo = false) => {
+    setNotice(message);
+    if (!keepUndo) setUndoDelete(null);
+  };
 
   const addHabit = () => {
     const title = habitDraft.trim().slice(0, 80);
@@ -559,7 +587,7 @@ export default function App() {
           title.toLocaleLowerCase("ru-RU"),
       )
     ) {
-      setNotice("Такая привычка уже есть");
+      notify("Такая привычка уже есть");
       return;
     }
     const id =
@@ -586,6 +614,9 @@ export default function App() {
     });
 
   const deleteHabit = (id: string) => {
+    const index = store.habits.findIndex((habit) => habit.id === id);
+    if (index < 0) return;
+    const habit = store.habits[index];
     const logs = Object.fromEntries(
       Object.entries(store.logs).map(([date, values]) => [
         date,
@@ -594,8 +625,24 @@ export default function App() {
         ),
       ]),
     );
-    update({ habits: store.habits.filter((habit) => habit.id !== id), logs });
+    setUndoDelete({ habit, index, logs: store.logs });
+    update({ habits: store.habits.filter((item) => item.id !== id), logs });
+    notify(`Удалили «${habit.title}»`, true);
   };
+
+  const restoreHabit = () => {
+    if (!undoDelete) return;
+    const habits = [...store.habits];
+    habits.splice(undoDelete.index, 0, undoDelete.habit);
+    update({ habits, logs: undoDelete.logs });
+    setUndoDelete(null);
+    notify("Привычка восстановлена");
+  };
+
+  const currentStreak = useMemo(
+    () => habitStreak(store.logs, store.habits, today),
+    [store.logs, store.habits, today],
+  );
 
   const sign = ageAndSign(store.profile.birthDate).sign;
 
@@ -636,7 +683,7 @@ export default function App() {
       (!isValidIsoDate(profileDraft.birthDate) ||
         profileDraft.birthDate > today)
     ) {
-      setNotice("Укажи корректную дату рождения не в будущем");
+      notify("Укажи корректную дату рождения не в будущем");
       return;
     }
     update({
@@ -653,7 +700,7 @@ export default function App() {
       },
     });
     setModal(null);
-    setNotice("Профиль обновлён, подборка пересчитывается");
+    notify("Профиль обновлён, подборка пересчитывается");
   };
 
   const openProfile = () => {
@@ -708,6 +755,24 @@ export default function App() {
               month: "short",
             }).format(new Date())}
           </span>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={toggleTheme}
+            aria-label={
+              theme === "paper" ? "Включить тёмную тему" : "Включить светлую тему"
+            }
+            aria-pressed={theme === "night"}
+            title={
+              theme === "paper" ? "Тёмная тема" : "Светлая тема"
+            }
+          >
+            {theme === "paper" ? (
+              <Moon size={16} aria-hidden="true" />
+            ) : (
+              <Sun size={16} aria-hidden="true" />
+            )}
+          </button>
           <button
             className="profile-action"
             onClick={openProfile}
@@ -775,7 +840,13 @@ export default function App() {
                   ? `${completedHabits} из ${store.habits.length} выполнено`
                   : "Добавь первую привычку"}
               </span>
-              {store.habits.length > 0 && <span>{habitProgress}%</span>}
+              {currentStreak > 0 ? (
+                <span className="overview-streak">
+                  серия · {currentStreak} дн.
+                </span>
+              ) : (
+                store.habits.length > 0 && <span>{habitProgress}%</span>
+              )}
             </div>
           </aside>
         </section>
@@ -796,9 +867,13 @@ export default function App() {
             <HabitsCard
               inputRef={habitInputRef}
               selected={selected}
+              today={today}
               habits={store.habits}
               logs={dayLogs}
+              allLogs={store.logs}
               history={history}
+              streak={currentStreak}
+              onSelectDay={setSelected}
               draft={habitDraft}
               onDraftChange={setHabitDraft}
               onAdd={addHabit}
@@ -837,11 +912,35 @@ export default function App() {
           />
         </section>
       </main>
+      <footer className="footer">
+        <div className="footer-brand">
+          <strong>мой день</strong>
+          <span>
+            Данные хранятся только в вашем браузере. Новости — открытая лента
+            Google News, ссылки ведут на сайты издателей. Гороскоп, Таро,
+            установка и кубик — развлекательные элементы, не предсказания.
+          </span>
+        </div>
+        <div className="footer-meta">
+          <span>
+            <kbd>n</kbd> привычка
+          </span>
+          <span>
+            <kbd>t</kbd> сегодня
+          </span>
+          <span>© {new Date().getFullYear()} личный кабинет</span>
+        </div>
+      </footer>
       {celebrate && <Celebration />}
       {notice && (
         <div className="toast" role="status" aria-live="polite">
-          <Check size={16} />
-          {notice}
+          <Check size={16} aria-hidden="true" />
+          <span>{notice}</span>
+          {undoDelete && (
+            <button className="toast-action" type="button" onClick={restoreHabit}>
+              Отменить
+            </button>
+          )}
         </div>
       )}
       {modal && (

@@ -3,7 +3,14 @@
  * Чисто декоративная, поэтому aria-hidden и отключается при
  * prefers-reduced-motion средствами CSS.
  */
-const COLORS = ["#c7ff43", "#72e5ff", "#c19bff", "#ff9b79", "#f4d35e"];
+// Цвета берём из токенов темы, чтобы конфетти не выбивалось из палитры.
+const COLORS = [
+  "var(--accent)",
+  "var(--sage)",
+  "var(--ochre)",
+  "var(--plum)",
+  "var(--sky)",
+];
 const PIECES = 26;
 
 export function Celebration() {
