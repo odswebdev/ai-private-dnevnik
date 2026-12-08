@@ -71,7 +71,10 @@ export function EntertainmentCard({
             </span>
             <strong>Карта дня</strong>
           </div>
-          <span key={store.tarot[selected] || "empty"} className="tarot-reveal">
+          <span
+            key={store.tarot[selected] || "empty"}
+            className={`tarot-reveal${store.tarot[selected] ? " tarot-reveal--flip" : ""}`}
+          >
             {tarot
               ? `«${tarot.name}»${tarot.reversed ? " (перевёрнутая)" : ""} — ${tarot.meaning}`
               : "Вытяни карту, когда захочется"}
@@ -125,7 +128,7 @@ export function EntertainmentCard({
             aria-label="Бросить кубик"
             title="Бросить кубик"
           >
-            <span key={`roll-${rolls.length}`} className="dice-value">
+            <span key={`roll-${rolls.length}-${lastDice}`} className="dice-value">
               {lastDice || "—"}
             </span>
           </button>

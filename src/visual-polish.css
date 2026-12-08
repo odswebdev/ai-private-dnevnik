@@ -157,9 +157,9 @@
   z-index: -1;
   border-radius: inherit;
   background: radial-gradient(
-    480px circle at var(--pointer-x, 50%) 0%,
-    #c7ff430d,
-    transparent 60%
+    460px circle at var(--pointer-x, 50%) var(--pointer-y, 0%),
+    #c7ff4312,
+    transparent 62%
   );
   opacity: 0;
   transition: opacity 0.28s ease;

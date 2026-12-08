@@ -11,6 +11,8 @@ import {
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import App from "./App";
+import { iso } from "./lib/dates";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
 const STORAGE_KEY = "my-day-dashboard-v1";
 const validItem = {
@@ -236,6 +238,8 @@ describe("dashboard scenarios", () => {
       "fetch",
       vi
         .fn()
+        // Две ошибки подряд: первая попытка + автоматический повтор.
+        .mockRejectedValueOnce(new Error("offline"))
         .mockRejectedValueOnce(new Error("offline"))
         .mockResolvedValue({
           ok: true,
@@ -262,6 +266,28 @@ describe("dashboard scenarios", () => {
     ).toBeTruthy();
   });
 });
+
+  it("автоматически повторяет запрос, если прокси ответил ошибкой один раз", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockRejectedValueOnce(new Error("proxy hiccup"))
+        .mockResolvedValue({
+          ok: true,
+          json: async () => ({
+            status: "ok",
+            feed: { title: "Российские СМИ" },
+            items: [validItem],
+          }),
+        }),
+    );
+    render(<App />);
+    expect(
+      await screen.findByRole("link", { name: "Новый городской проект" }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/новостная лента временно недоступна/i)).toBeNull();
+  });
 
   it("shows age, zodiac sign and interest count right on the dashboard", async () => {
     const user = userEvent.setup();
@@ -384,3 +410,152 @@ describe("dashboard scenarios", () => {
     ).toBeTruthy();
     expect(screen.getByText(/Свежее: менее суток/)).toBeTruthy();
   });
+
+describe("интерактив и устойчивость", () => {
+  it("показывает скелетон, пока лента загружается", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
+    render(<App />);
+    expect(screen.getByLabelText("Загружаем новости")).toBeTruthy();
+  });
+
+  it("горячая клавиша n ведёт к полю новой привычки", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    await user.keyboard("n");
+    expect(document.activeElement).toBe(
+      screen.getByRole("textbox", { name: "Новая привычка" }),
+    );
+  });
+
+  it("стрелки и Home в календаре двигают выбранный день", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    const calendar = document.getElementById("calendar")!;
+    const todayButton = within(calendar).getByRole("button", {
+      current: "date",
+    });
+    todayButton.focus();
+
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByText("ВЫБРАННЫЙ ДЕНЬ")).toBeTruthy();
+    expect(document.activeElement?.getAttribute("aria-pressed")).toBe("true");
+    const afterArrow = document.activeElement?.textContent;
+
+    await user.keyboard("{Home}");
+    expect(document.activeElement?.textContent).toBe("1");
+    expect(document.activeElement?.textContent).not.toBe(afterArrow);
+    expect(document.activeElement?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("конфетти появляется, когда все привычки дня отмечены", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    const input = screen.getByRole("textbox", { name: "Новая привычка" });
+    await user.type(input, "Разминка{Enter}");
+    await user.click(screen.getByRole("button", { name: "Отметить: Разминка" }));
+    expect(document.querySelector(".celebration")).toBeTruthy();
+  });
+
+  it("смена дня не запускает конфетти для уже закрытого дня", async () => {
+    const user = userEvent.setup();
+    const today = new Date();
+    const other =
+      today.getDate() === 1
+        ? new Date(today.getFullYear(), today.getMonth(), 2)
+        : new Date(today.getFullYear(), today.getMonth(), 1);
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        profile: { name: "Аня", birthDate: "1995-07-25", interests: ["Наука"] },
+        habits: [
+          { id: "h1", title: "Разминка", color: "#c7ff43", createdAt: iso(today) },
+        ],
+        // Сегодня пусто, другой день уже закрыт — раньше это давало конфетти
+        // прямо при переходе на архивный день.
+        logs: { [iso(other)]: { h1: true } },
+        feedback: {},
+        tarot: {},
+        horoscope: {},
+        affirmations: {},
+        dice: {},
+      }),
+    );
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    expect(document.querySelector(".celebration")).toBeNull();
+
+    const otherButton = within(document.getElementById("calendar")!)
+      .getAllByRole("button")
+      .find((button) => button.textContent === String(other.getDate()));
+    await user.click(otherButton!);
+    expect(screen.getByText("ВЫБРАННЫЙ ДЕНЬ")).toBeTruthy();
+    expect(
+      within(document.querySelector("aside.day-overview")!).getByText("/1"),
+    ).toBeTruthy();
+    expect(document.querySelector(".celebration")).toBeNull();
+  });
+
+  it("ErrorBoundary показывает экран восстановления вместо пустой страницы", () => {
+    const Broken = () => {
+      throw new Error("boom");
+    };
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <ErrorBoundary>
+        <Broken />
+      </ErrorBoundary>,
+    );
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Перезагрузить" }),
+    ).toBeTruthy();
+    spy.mockRestore();
+  });
+
+  it("не повторяет описание, если оно дублирует заголовок", async () => {
+    mockFeed([
+      {
+        ...validItem,
+        title: "Новый городской проект - РИА Новости",
+        description: "<p>Новый городской проект</p>",
+      },
+    ]);
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    expect(document.querySelectorAll("#news .news-item p")).toHaveLength(0);
+  });
+
+  it("лента показывает первую порцию и подгружает остальные по кнопке", async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 12 }, (_, index) => ({
+      ...validItem,
+      guid: `news-${index}`,
+      title: `Материал номер ${index} - РИА Новости`,
+      link: `https://ria.ru/example-${index}`,
+    }));
+    mockFeed(many);
+    render(<App />);
+    await screen.findByRole("link", { name: "Материал номер 0" });
+    expect(document.querySelectorAll("#news .news-item")).toHaveLength(8);
+    expect(
+      screen.getByText(/Показано 8 из 12/),
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: /Показать ещё/ }));
+    expect(document.querySelectorAll("#news .news-item")).toHaveLength(12);
+    expect(screen.queryByRole("button", { name: /Показать ещё/ })).toBeNull();
+  });
+
+  it("список новостей доступен с клавиатуры", async () => {
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    const list = screen.getByLabelText("Список новостей");
+    expect(list.getAttribute("tabindex")).toBe("0");
+  });
+});

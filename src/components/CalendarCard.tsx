@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -35,6 +36,55 @@ export function CalendarCard({
   onToday,
 }: Props) {
   const days = monthDays(view);
+  const dayRefs = useRef(new Map<string, HTMLButtonElement>());
+  // День, на который нужно перевести фокус после ближайшего рендера.
+  const pendingFocus = useRef<string | null>(null);
+
+  // Фокус ставим в эффекте после коммита: к этому моменту кнопки нового
+  // месяца уже смонтированы, и мы не зависим от таймингов requestAnimationFrame.
+  useEffect(() => {
+    const key = pendingFocus.current;
+    if (!key) return;
+    pendingFocus.current = null;
+    dayRefs.current.get(key)?.focus();
+  });
+
+  const moveTo = (date: Date) => {
+    const key = iso(date);
+    pendingFocus.current = key;
+    onViewChange(new Date(date.getFullYear(), date.getMonth(), 1));
+    onSelect(key);
+  };
+
+  const handleDayKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    day: Date,
+  ) => {
+    const offsets: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -7,
+      ArrowDown: 7,
+    };
+    if (event.key in offsets) {
+      event.preventDefault();
+      const next = new Date(
+        day.getFullYear(),
+        day.getMonth(),
+        day.getDate() + offsets[event.key],
+      );
+      moveTo(next);
+      return;
+    }
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      moveTo(
+        event.key === "Home"
+          ? new Date(day.getFullYear(), day.getMonth(), 1)
+          : new Date(day.getFullYear(), day.getMonth() + 1, 0),
+      );
+    }
+  };
   const monthName = new Intl.DateTimeFormat("ru-RU", {
     month: "long",
     year: "numeric",
@@ -94,7 +144,13 @@ export function CalendarCard({
               key={key}
               className={`day ${key === selected ? "selected" : ""} ${key === today ? "today" : ""} ${loggedLabel ? "has-log" : ""}`}
               type="button"
+              ref={(node) => {
+                if (node) dayRefs.current.set(key, node);
+                else dayRefs.current.delete(key);
+              }}
               onClick={() => onSelect(key)}
+              onKeyDown={(event) => handleDayKeyDown(event, day)}
+              tabIndex={key === selected ? 0 : -1}
               aria-label={`${spokenDate.format(day)}${todayLabel}${loggedLabel}`}
               aria-pressed={key === selected}
               aria-current={key === today ? "date" : undefined}

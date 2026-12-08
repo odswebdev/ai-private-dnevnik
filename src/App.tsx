@@ -15,6 +15,12 @@ import { HabitsCard } from "./components/HabitsCard";
 import { NewsFeed } from "./components/NewsFeed";
 import { EntertainmentCard } from "./components/EntertainmentCard";
 import { ProfileCard } from "./components/ProfileCard";
+import { Celebration } from "./components/Celebration";
+import {
+  useActiveSection,
+  usePrefersReducedMotion,
+  useScrolled,
+} from "./hooks/useUi";
 
 const KEY = "my-day-dashboard-v1";
 const interests = [
@@ -250,6 +256,25 @@ function mapNewsItem(
         .trim()
         .slice(0, 1000);
   const publishedAtRaw = safeString(value.pubDate, 100);
+  // Если описание просто повторяет заголовок (частая история в RSS),
+  // показывать его второй раз бессмысленно — это выглядит как дубль.
+  const normalize = (text: string) =>
+    text
+      .toLowerCase()
+      .replace(/ё/g, "е")
+      .replace(/[^a-zа-я0-9]+/g, " ")
+      .trim();
+  const cleanDescription = (() => {
+    if (!description) return "";
+    const descKey = normalize(description);
+    const titleKey = normalize(title);
+    if (!descKey) return "";
+    const duplicate =
+      descKey === titleKey ||
+      descKey.startsWith(titleKey) ||
+      titleKey.startsWith(descKey);
+    return duplicate ? "" : description;
+  })();
   const publishedTimestamp = Date.parse(publishedAtRaw);
   const publishedAt = Number.isFinite(publishedTimestamp)
     ? new Date(publishedTimestamp).toISOString()
@@ -265,7 +290,7 @@ function mapNewsItem(
       "Российские СМИ",
     url,
     category: categoryFor(`${originalTitle} ${description}`),
-    description,
+    description: cleanDescription,
     publishedAt,
   };
 }
@@ -284,6 +309,10 @@ export default function App() {
   const [modal, setModal] = useState<"profile" | "interests" | null>(null);
   const [profileDraft, setProfileDraft] = useState(store.profile);
   const [notice, setNotice] = useState("");
+  const [celebrate, setCelebrate] = useState(false);
+  const previousComplete = useRef<boolean | null>(null);
+  const celebrationDay = useRef(selected);
+  const habitInputRef = useRef<HTMLInputElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
 
   const dayLogs = store.logs[selected] || {};
@@ -318,6 +347,72 @@ export default function App() {
     };
     return { week: count(7), month: count(30) };
   }, [store.logs, today]);
+
+  const sectionIds = useMemo(
+    () => ["calendar", "habits", "news", "rituals"],
+    [],
+  );
+  const activeSection = useActiveSection(sectionIds);
+  const scrolled = useScrolled();
+  const reducedMotion = usePrefersReducedMotion();
+
+  // Конфетти, когда все привычки дня отмечены — по одному разу на переход.
+  useEffect(() => {
+    const total = store.habits.length;
+    const complete = total > 0 && completedHabits === total;
+    // Смена дня не праздник: сначала просто запоминаем состояние нового дня.
+    const dayChanged = celebrationDay.current !== selected;
+    celebrationDay.current = selected;
+    // На первом рендере не празднуем: иначе конфетти встречает при загрузке.
+    if (previousComplete.current === null || dayChanged) {
+      previousComplete.current = complete;
+      return;
+    }
+    if (complete && !previousComplete.current) {
+      previousComplete.current = true;
+      setCelebrate(true);
+      const timer = window.setTimeout(() => setCelebrate(false), 1900);
+      return () => window.clearTimeout(timer);
+    }
+    if (!complete) previousComplete.current = false;
+  }, [completedHabits, store.habits.length, selected]);
+
+  // Горячие клавиши: n — новая привычка, t — вернуться к сегодня.
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const isTyping =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.isContentEditable;
+      if (isTyping || modal) return;
+      if (event.key === "n" || event.key === "т") {
+        event.preventDefault();
+        habitInputRef.current?.focus();
+      } else if (event.key === "t" || event.key === "е") {
+        event.preventDefault();
+        setSelected(today);
+        setView(new Date(`${today}T12:00:00`));
+        document.getElementById("calendar")?.scrollIntoView({
+          behavior: reducedMotion ? "auto" : "smooth",
+          block: "start",
+        });
+      }
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, [modal, today, reducedMotion]);
+
+  // Подсветка плитки под курсором (CSS-переменные читает visual-polish.css).
+  const handlePointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    if (reducedMotion) return;
+    const card = (event.target as HTMLElement).closest<HTMLElement>(".card");
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty("--pointer-x", `${event.clientX - rect.left}px`);
+    card.style.setProperty("--pointer-y", `${event.clientY - rect.top}px`);
+  };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -391,36 +486,52 @@ export default function App() {
       setNewsState("error");
     }, 12000);
 
-    fetch(proxyUrl, { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error("News feed request failed");
-        return response.json() as Promise<NewsFeedResponse>;
-      })
-      .then((data) => {
+    const loadFeed = async (): Promise<News[]> => {
+      const response = await fetch(proxyUrl, { signal: controller.signal });
+      if (!response.ok) throw new Error("News feed request failed");
+      const data = (await response.json()) as NewsFeedResponse;
+      if (data.status !== "ok") throw new Error("News feed returned an error");
+      const feedTitle = safeString(data.feed?.title, 100);
+      const items = Array.isArray(data.items) ? data.items.slice(0, 30) : [];
+      const mapped = items
+        .map((item, index) => mapNewsItem(item, index, feedTitle))
+        .filter((item): item is News => item !== null);
+      // Держим всю ленту (до 30 материалов), а не первые 8: иначе смена
+      // интересов не может «поднять» подходящие новости в начало подборки.
+      return [...new Map(mapped.map((item) => [item.url, item])).values()].slice(
+        0,
+        30,
+      );
+    };
+
+    const run = async () => {
+      try {
+        let unique: News[];
+        try {
+          unique = await loadFeed();
+        } catch (error) {
+          if (controller.signal.aborted) throw error;
+          // Публичный RSS-прокси периодически отвечает ошибкой на первый
+          // запрос — одна повторная попытка спасает от ложного «недоступно».
+          await new Promise((resolve) => window.setTimeout(resolve, 800));
+          if (controller.signal.aborted) throw error;
+          unique = await loadFeed();
+        }
         window.clearTimeout(timeout);
         if (!active || timedOut) return;
-        if (data.status !== "ok")
-          throw new Error("News feed returned an error");
-        const feedTitle = safeString(data.feed?.title, 100);
-        const items = Array.isArray(data.items) ? data.items.slice(0, 30) : [];
-        const mapped = items
-          .map((item, index) => mapNewsItem(item, index, feedTitle))
-          .filter((item): item is News => item !== null);
-        // Держим всю ленту (до 30 материалов), а не первые 8: иначе смена
-        // интересов не может «поднять» подходящие новости в начало подборки.
-        const unique = [
-          ...new Map(mapped.map((item) => [item.url, item])).values(),
-        ].slice(0, 30);
         setNews(unique);
         setNewsState(unique.length ? "ready" : "empty");
-      })
-      .catch(() => {
+      } catch {
         window.clearTimeout(timeout);
-        if (active && !controller.signal.aborted) {
-          setNewsState("error");
-          setNews([]);
-        }
-      });
+        // Если компонент ещё на экране, но лента не пришла (таймаут, обрыв,
+        // ошибка прокси), показываем честное «недоступно», а не вечный
+        // скелетон. При размонтировании состояние трогать незачем.
+        if (!active || timedOut) return;
+        setNewsState("error");
+        setNews([]);
+      }
+    };
+    void run();
 
     return () => {
       active = false;
@@ -562,7 +673,7 @@ export default function App() {
       <a className="skip-link" href="#calendar">
         Перейти к содержимому
       </a>
-      <header className="topbar">
+      <header className={`topbar${scrolled ? " topbar--scrolled" : ""}`}>
         <a className="brand" href="#top" aria-label="Мой день — наверх">
           <div className="brand-mark">
             <Sun size={19} strokeWidth={2.2} />
@@ -573,10 +684,21 @@ export default function App() {
           </div>
         </a>
         <nav className="main-nav" aria-label="Основная навигация">
-          <a href="#calendar">План</a>
-          <a href="#habits">Привычки</a>
-          <a href="#news">Новости</a>
-          <a href="#rituals">Пауза</a>
+          {[
+            { id: "calendar", label: "План" },
+            { id: "habits", label: "Привычки" },
+            { id: "news", label: "Новости" },
+            { id: "rituals", label: "Пауза" },
+          ].map((item) => (
+            <a
+              key={item.id}
+              href={`#${item.id}`}
+              className={activeSection === item.id ? "is-active" : undefined}
+              aria-current={activeSection === item.id ? "true" : undefined}
+            >
+              {item.label}
+            </a>
+          ))}
         </nav>
         <div className="top-actions">
           <span className="today-label">
@@ -602,7 +724,7 @@ export default function App() {
           </button>
         </div>
       </header>
-      <main id="top">
+      <main id="top" onPointerMove={handlePointerMove}>
         <section className="intro">
           <div>
             <p className="eyebrow">ТВОЙ ДЕНЬ · ПЕРСОНАЛЬНАЯ ЛЕНТА</p>
@@ -613,6 +735,10 @@ export default function App() {
             </h1>
             <p className="intro-copy">
               Календарь, привычки и новости — всё важное на сегодня.
+            </p>
+            <p className="shortcut-hint">
+              <kbd>n</kbd> — новая привычка, <kbd>t</kbd> — вернуться к
+              сегодня
             </p>
           </div>
           <ProfileCard profile={store.profile} onOpen={openProfile} />
@@ -668,6 +794,7 @@ export default function App() {
               }}
             />
             <HabitsCard
+              inputRef={habitInputRef}
               selected={selected}
               habits={store.habits}
               logs={dayLogs}
@@ -710,6 +837,7 @@ export default function App() {
           />
         </section>
       </main>
+      {celebrate && <Celebration />}
       {notice && (
         <div className="toast" role="status" aria-live="polite">
           <Check size={16} />

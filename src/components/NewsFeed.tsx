@@ -9,7 +9,8 @@ import {
 import { Card } from "./Card";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
-import { LoadingState } from "./LoadingState";
+import { NewsSkeleton } from "./NewsSkeleton";
+import { useEffect, useMemo, useState } from "react";
 import { rankNews } from "../lib/newsRanking";
 import type { Feedback, News, Profile } from "../types";
 
@@ -42,6 +43,9 @@ function formatHours(hours: number) {
   return `${rounded} ч назад`;
 }
 
+/** Первая порция новостей: достаточно, чтобы колонка ожила, но не свалка. */
+const PAGE_SIZE = 8;
+
 export function NewsFeed({
   news,
   state,
@@ -53,10 +57,19 @@ export function NewsFeed({
   onReset,
   onInterests,
 }: Props) {
-  const visible = news.slice(0, 7);
-  const matchedCount = news.filter((article) =>
-    rankNews(article, profile, feedback).matchedInterest,
-  ).length;
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  // Новый ответ ленты (обновление) снова начинаем с первой порции.
+  useEffect(() => setLimit(PAGE_SIZE), [news]);
+
+  const { visible, matchedCount } = useMemo(
+    () => ({
+      visible: news.slice(0, limit),
+      matchedCount: news.filter(
+        (article) => rankNews(article, profile, feedback).matchedInterest,
+      ).length,
+    }),
+    [news, profile, feedback, limit],
+  );
 
   return (
     <Card
@@ -112,9 +125,7 @@ export function NewsFeed({
         «интересно» +4, «не интересно» −6. Наведите на новость, чтобы увидеть
         её счёт.
       </p>
-      {state === "loading" && (
-        <LoadingState label="Получаем российские новости…" />
-      )}
+      {state === "loading" && <NewsSkeleton />}
       {state === "error" && (
         <ErrorState onRetry={onRetry}>
           Российская новостная лента временно недоступна. Попробуй обновить её
@@ -126,8 +137,18 @@ export function NewsFeed({
           Лента ответила, но пока не вернула новых материалов.
         </EmptyState>
       )}
+      {state === "ready" && matchedCount === 0 && (
+        <p className="news-nomatch">
+          Совпадений с интересами пока нет — показываем самые свежие материалы.
+        </p>
+      )}
       {state === "ready" && (
-        <div className="news-list" aria-label="Список новостей">
+        <div
+          className="news-list"
+          aria-label="Список новостей"
+          role="region"
+          tabIndex={0}
+        >
           {visible.map((article) => {
             const ranking = rankNews(article, profile, feedback);
             const reasons = [
@@ -211,6 +232,16 @@ export function NewsFeed({
             );
           })}
         </div>
+      )}
+      {state === "ready" && visible.length < news.length && (
+        <button
+          className="text-button news-more"
+          type="button"
+          onClick={() => setLimit((value) => value + PAGE_SIZE)}
+        >
+          Показать ещё {Math.min(PAGE_SIZE, news.length - visible.length)} из{" "}
+          {news.length}
+        </button>
       )}
     </Card>
   );

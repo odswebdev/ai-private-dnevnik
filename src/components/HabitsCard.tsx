@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { Check, ListChecks, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Card } from "./Card";
 import { EmptyState } from "./EmptyState";
@@ -5,6 +6,7 @@ import { formatDate } from "../lib/dates";
 import type { Habit } from "../types";
 
 type Props = {
+  inputRef?: RefObject<HTMLInputElement | null>;
   selected: string;
   habits: Habit[];
   logs: Record<string, boolean>;
@@ -17,6 +19,7 @@ type Props = {
 };
 
 export function HabitsCard({
+  inputRef,
   selected,
   habits,
   logs,
@@ -89,6 +92,7 @@ export function HabitsCard({
       </div>
       <div className="add-habit">
         <input
+          ref={inputRef}
           value={draft}
           maxLength={80}
           onChange={(event) => onDraftChange(event.target.value)}
