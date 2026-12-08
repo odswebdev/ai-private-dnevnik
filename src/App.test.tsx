@@ -1,0 +1,338 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
+import App from "./App";
+
+const STORAGE_KEY = "my-day-dashboard-v1";
+const validItem = {
+  guid: "news-1",
+  title: "Новый городской проект - РИА Новости",
+  link: "https://ria.ru/example",
+  author: "",
+  pubDate: "2026-12-08 10:00:00",
+  description: "<p>Короткое описание события.</p>",
+};
+
+function mockFeed(items = [validItem]) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        status: "ok",
+        feed: { title: "Российские СМИ" },
+        items,
+      }),
+    }),
+  );
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  mockFeed();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("dashboard scenarios", () => {
+  it("loads Russian news, rejects unsafe article URLs and renders descriptions as text", async () => {
+    const user = userEvent.setup();
+    mockFeed([
+      {
+        ...validItem,
+        description:
+          "<p>Короткое описание события.</p><script>window.pwned = true</script>",
+      },
+      {
+        ...validItem,
+        guid: "unsafe",
+        title: "Опасная ссылка",
+        link: "javascript:alert(1)",
+      },
+    ]);
+    render(<App />);
+    expect(
+      (
+        await screen.findByRole("link", { name: "Новый городской проект" })
+      ).getAttribute("href"),
+    ).toBe("https://ria.ru/example");
+    expect(screen.getByText("Короткое описание события.")).toBeTruthy();
+    expect(screen.queryByText("Опасная ссылка")).toBeNull();
+    expect((window as any).pwned).toBeUndefined();
+
+    const like = screen.getByRole("button", { name: "Интересно" });
+    await user.click(like);
+    expect(like.getAttribute("aria-pressed")).toBe("true");
+    await user.click(
+      screen.getByRole("button", { name: "Сбросить адаптацию новостей" }),
+    );
+    expect(like.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("passes axe structure checks for the dashboard and profile dialog", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    const options = { rules: { "color-contrast": { enabled: false } } };
+    const originalGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = (() =>
+      ({
+        canvas: document.createElement("canvas"),
+        measureText: () => ({ width: 30 }),
+        fillText: () => undefined,
+        clearRect: () => undefined,
+        getImageData: (
+          _x: number,
+          _y: number,
+          width: number,
+          height: number,
+        ) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+      }) as unknown as CanvasRenderingContext2D) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+    try {
+      const dashboardResults = await axe.run(document.body, options);
+      expect(
+        dashboardResults.violations.map(
+          (violation) => `${violation.id}: ${violation.help}`,
+        ),
+      ).toEqual([]);
+
+      await user.click(screen.getByRole("button", { name: "Открыть профиль" }));
+      const dialogResults = await axe.run(document.body, options);
+      expect(
+        dialogResults.violations.map(
+          (violation) => `${violation.id}: ${violation.help}`,
+        ),
+      ).toEqual([]);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = originalGetContext;
+    }
+  });
+
+  it("adds, completes and persists a habit", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+
+    const habitInput = screen.getByRole("textbox", { name: "Новая привычка" });
+    await user.type(habitInput, "Прогулка{Enter}");
+    const toggle = screen.getByRole("button", { name: "Отметить: Прогулка" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    await user.click(toggle);
+    expect(
+      screen
+        .getByRole("button", { name: "Снять отметку: Прогулка" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      expect(saved.habits).toHaveLength(1);
+      expect(
+        Object.values(saved.logs).some(
+          (day: any) => day[saved.habits[0].id] === true,
+        ),
+      ).toBe(true);
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: "Удалить привычку: Прогулка" }),
+    );
+    expect(screen.queryByText("Прогулка")).toBeNull();
+    await waitFor(() =>
+      expect(
+        JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}").habits,
+      ).toHaveLength(0),
+    );
+  });
+
+  it("changes the selected day and returns to today", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    const calendar = document.getElementById("calendar")!;
+    const todayButton = within(calendar).getByRole("button", {
+      current: "date",
+    });
+    const otherDay = within(calendar)
+      .getAllByRole("button")
+      .find(
+        (button) => button !== todayButton && button.classList.contains("day"),
+      );
+    expect(otherDay).toBeTruthy();
+    await user.click(otherDay!);
+    expect(screen.getByText("ВЫБРАННЫЙ ДЕНЬ")).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: /Вернуться к сегодня/ }),
+    );
+    expect(screen.getByText("СЕГОДНЯ")).toBeTruthy();
+  });
+
+  it("saves the profile and closes the dialog with Escape", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: "Открыть профиль" }));
+    const dialog = screen.getByRole("dialog");
+    const closeButton = within(dialog).getByRole("button", {
+      name: "Закрыть окно",
+    });
+    expect(document.activeElement).toBe(closeButton);
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(document.activeElement).toBe(
+      within(dialog).getByRole("button", { name: "Сохранить" }),
+    );
+    await user.keyboard("{Tab}");
+    expect(document.activeElement).toBe(closeButton);
+    await user.type(within(dialog).getByLabelText("Имя"), "Аня");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Технологии" }),
+    );
+    expect(
+      within(dialog)
+        .getByRole("button", { name: "Технологии" })
+        .getAttribute("aria-pressed"),
+    ).toBe("false");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Открыть профиль" }));
+    await user.clear(within(screen.getByRole("dialog")).getByLabelText("Имя"));
+    await user.type(
+      within(screen.getByRole("dialog")).getByLabelText("Имя"),
+      "Аня",
+    );
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Сохранить",
+      }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Добрый день, Аня" }),
+    ).toBeTruthy();
+  });
+
+  it("recovers safely from malformed saved state and retries a failed feed request", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        profile: { interests: "not-an-array", name: 42 },
+        habits: [{ id: 7, title: { bad: true } }],
+        logs: null,
+        feedback: { unsafe: "bad-value" },
+      }),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue({
+          ok: true,
+          json: async () => ({
+            status: "ok",
+            feed: { title: "Российские СМИ" },
+            items: [validItem],
+          }),
+        }),
+    );
+    render(<App />);
+    expect(
+      await screen.findByText(/новостная лента временно недоступна/i),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Собери свой день" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("textbox", { name: "Новая привычка" }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Повторить" }));
+    expect(
+      await screen.findByRole("link", { name: "Новый городской проект" }),
+    ).toBeTruthy();
+  });
+});
+
+  it("shows age, zodiac sign and interest count right on the dashboard", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+
+    expect(
+      screen.getByRole("button", { name: "Открыть настройки профиля" })
+        .textContent,
+    ).toContain("Добавить профиль");
+
+    await user.click(screen.getByRole("button", { name: "Открыть профиль" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Имя"), "Аня");
+    fireEvent.change(within(dialog).getByLabelText("Дата рождения"), {
+      target: { value: "1995-07-25" },
+    });
+    expect(within(dialog).getByText(/31 год · Лев/)).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Сохранить" }));
+
+    const pill = screen.getByRole("button", {
+      name: "Открыть настройки профиля",
+    });
+    expect(pill.textContent).toContain("Аня");
+    expect(pill.textContent).toContain("31 год");
+    expect(pill.textContent).toContain("Лев");
+    expect(pill.textContent).toContain("2 интереса");
+  });
+
+  it("reveals entertainment only after a click and personalises the horoscope", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ profile: { name: "Аня", birthDate: "1995-07-25" } }),
+    );
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    const panel = document.getElementById("rituals")!;
+    expect(within(panel).queryByText(/Оставь в дне немного/)).toBeNull();
+    expect(within(panel).getByText("Посмотри подсказку для выбранного дня")).toBeTruthy();
+
+    await user.click(within(panel).getByRole("button", { name: "Открыть" }));
+    const horoscopePattern =
+      /Выбери один приоритет|маленький шаг|пустого времени|Сравнивай себя/;
+    const firstText =
+      within(panel).getByText(horoscopePattern).textContent || "";
+    expect(firstText.length).toBeGreaterThan(40);
+
+    await user.click(within(panel).getByRole("button", { name: "Обновить" }));
+    const secondText =
+      within(panel).getByText(horoscopePattern).textContent || "";
+    expect(secondText).not.toBe(firstText);
+
+    await user.click(
+      within(panel).getByRole("button", { name: "Вытянуть карту" }),
+    );
+    expect(
+      within(panel).getByRole("button", { name: "Вытянуть ещё" }),
+    ).toBeTruthy();
+
+    const dice = within(panel).getByRole("button", { name: "Бросить кубик" });
+    await user.click(dice);
+    await user.click(dice);
+    expect(within(panel).getByText(/История дня: [1-6] · [1-6]/)).toBeTruthy();
+  });
+
+  it("explains why each news item is ranked where it is", async () => {
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    expect(
+      screen.getByText(/совпадение с интересом \+6, свежесть до \+3/),
+    ).toBeTruthy();
+    expect(screen.getByText(/Свежее: менее суток/)).toBeTruthy();
+  });

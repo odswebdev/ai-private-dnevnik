@@ -1,0 +1,35 @@
+{
+  "name": "my-day-personal-dashboard",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "test": "vitest run",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "lucide-react": "1.88.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "10.4.1",
+    "@testing-library/react": "16.3.0",
+    "@testing-library/user-event": "14.6.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "axe-core": "^4.14.1",
+    "jsdom": "26.1.0",
+    "playwright-core": "^1.65.2",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "4.1.12"
+  },
+  "description": "Личный кабинет: календарь, привычки, реальные новости с адаптацией подборки и развлекательные блоки"
+}

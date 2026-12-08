@@ -1,0 +1,802 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, Sun, UserRound, X } from "lucide-react";
+import type { News, Store } from "./types";
+import { ageAndSign, formatAge } from "./lib/astrology";
+import { iso, isValidIsoDate } from "./lib/dates";
+import { sortNews } from "./lib/newsRanking";
+import {
+  drawTarot,
+  nextHoroscope,
+  randomAffirmation,
+  rollDice,
+} from "./lib/entertainment";
+import { CalendarCard } from "./components/CalendarCard";
+import { HabitsCard } from "./components/HabitsCard";
+import { NewsFeed } from "./components/NewsFeed";
+import { EntertainmentCard } from "./components/EntertainmentCard";
+import { ProfileCard } from "./components/ProfileCard";
+
+const KEY = "my-day-dashboard-v1";
+const interests = [
+  "Технологии",
+  "Культура",
+  "Наука",
+  "Спорт",
+  "Путешествия",
+  "Кино",
+  "Музыка",
+  "Бизнес",
+];
+const palette = ["#c7ff43", "#72e5ff", "#c19bff", "#ff9b79", "#f4d35e"];
+type RecordValue = Record<string, unknown>;
+type NewsFeedResponse = {
+  status?: unknown;
+  feed?: { title?: unknown };
+  items?: unknown;
+};
+
+function isRecord(value: unknown): value is RecordValue {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function safeString(value: unknown, limit = 200): string {
+  return typeof value === "string" ? value.trim().slice(0, limit) : "";
+}
+
+function readStringMap(value: unknown): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(isRecord(value) ? value : {})
+      .filter(([, item]) => typeof item === "string")
+      .slice(-365)
+      .map(([key, item]) => [key.slice(0, 100), safeString(item, 1000)]),
+  );
+}
+
+function defaultStore(): Store {
+  return {
+    profile: { name: "", birthDate: "", interests: ["Технологии", "Культура"] },
+    habits: [],
+    logs: {},
+    feedback: {},
+    tarot: {},
+    horoscope: {},
+    affirmations: {},
+    dice: {},
+  };
+}
+
+function loadStore(): Store {
+  const base = defaultStore();
+  try {
+    const rawValue = localStorage.getItem(KEY);
+    const parsed: unknown = rawValue ? JSON.parse(rawValue) : {};
+    const raw: RecordValue = isRecord(parsed) ? parsed : {};
+    const profile = isRecord(raw.profile) ? raw.profile : {};
+    const rawHabits = Array.isArray(raw.habits) ? raw.habits.slice(0, 200) : [];
+    const seenHabitIds = new Set<string>();
+    const habits = rawHabits.flatMap((item, index) => {
+      if (!isRecord(item)) return [];
+      const id = safeString(item.id, 100);
+      const title = safeString(item.title, 80);
+      if (!id || !title || seenHabitIds.has(id)) return [];
+      seenHabitIds.add(id);
+      const color =
+        typeof item.color === "string" && /^#[\da-f]{6}$/i.test(item.color)
+          ? item.color
+          : palette[index % palette.length];
+      return [
+        {
+          id,
+          title,
+          color,
+          createdAt:
+            typeof item.createdAt === "string" && isValidIsoDate(item.createdAt)
+              ? item.createdAt
+              : iso(new Date()),
+        },
+      ];
+    });
+    const rawLogs = isRecord(raw.logs) ? raw.logs : {};
+    const logs: Store["logs"] = {};
+    for (const [date, value] of Object.entries(rawLogs)) {
+      if (!isValidIsoDate(date) || !isRecord(value)) continue;
+      logs[date] = Object.fromEntries(
+        Object.entries(value).filter(
+          ([habitId, done]) =>
+            habits.some((habit) => habit.id === habitId) &&
+            typeof done === "boolean",
+        ),
+      ) as Record<string, boolean>;
+    }
+    const feedback = Object.fromEntries(
+      Object.entries(isRecord(raw.feedback) ? raw.feedback : {})
+        .filter(
+          (entry): entry is [string, "like" | "dislike"] =>
+            entry[1] === "like" || entry[1] === "dislike",
+        )
+        .slice(-500),
+    );
+    const rawDice = isRecord(raw.dice) ? raw.dice : {};
+    const dice = Object.fromEntries(
+      Object.entries(rawDice)
+        .filter(
+          ([date, values]) => isValidIsoDate(date) && Array.isArray(values),
+        )
+        .map(([date, values]) => [
+          date,
+          (values as unknown[])
+            .filter(
+              (value): value is number =>
+                Number.isInteger(value) &&
+                Number(value) >= 1 &&
+                Number(value) <= 6,
+            )
+            .slice(-50),
+        ]),
+    );
+    const rawInterests = Array.isArray(profile.interests)
+      ? [
+          ...new Set(
+            profile.interests
+              .filter(
+                (item): item is string =>
+                  typeof item === "string" && item.trim().length > 0,
+              )
+              .map((item) => item.trim().slice(0, 40)),
+          ),
+        ].slice(0, 20)
+      : base.profile.interests;
+
+    return {
+      profile: {
+        name: safeString(profile.name, 60),
+        birthDate:
+          typeof profile.birthDate === "string" &&
+          isValidIsoDate(profile.birthDate) &&
+          profile.birthDate <= iso(new Date())
+            ? profile.birthDate
+            : "",
+        interests: rawInterests,
+      },
+      habits,
+      logs,
+      feedback,
+      tarot: readStringMap(raw.tarot),
+      horoscope: readStringMap(raw.horoscope),
+      affirmations: readStringMap(raw.affirmations),
+      dice,
+    };
+  } catch {
+    return base;
+  }
+}
+
+function useStore() {
+  const [store, setStore] = useState<Store>(loadStore);
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(store));
+    } catch {
+      // Keep the dashboard usable when storage is blocked or full.
+    }
+  }, [store]);
+  return [store, setStore] as const;
+}
+
+function plainText(value: unknown): string {
+  if (typeof value !== "string") return "";
+  if (typeof DOMParser !== "undefined") {
+    const document = new DOMParser().parseFromString(value, "text/html");
+    document
+      .querySelectorAll("script, style, iframe, object")
+      .forEach((element) => element.remove());
+    return document.body.textContent?.replace(/\s+/g, " ").trim() || "";
+  }
+  return value
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function safeArticleUrl(value: unknown): string {
+  if (typeof value !== "string" || value.length > 2048) return "";
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:"
+      ? url.href
+      : "";
+  } catch {
+    return "";
+  }
+}
+
+function categoryFor(text: string): string {
+  const value = text.toLocaleLowerCase("ru-RU");
+  if (/техно|технолог|интернет|гаджет/.test(value)) return "Технологии";
+  if (/наук|космос|исследован/.test(value)) return "Наука";
+  if (/культур|театр|выставк|литератур/.test(value)) return "Культура";
+  if (/спорт|матч|чемпионат/.test(value)) return "Спорт";
+  if (/кино|фильм|сериал/.test(value)) return "Кино";
+  if (/музык|концерт/.test(value)) return "Музыка";
+  if (/бизнес|экономик|рубл|компан/.test(value)) return "Бизнес";
+  if (/туризм|путешеств|отдых/.test(value)) return "Путешествия";
+  return "Россия";
+}
+
+function mapNewsItem(
+  value: unknown,
+  index: number,
+  feedTitle: string,
+): News | null {
+  if (!isRecord(value)) return null;
+  const url = safeArticleUrl(value.link);
+  const originalTitle = safeString(value.title, 500);
+  if (!url || !originalTitle) return null;
+
+  const splitAt = originalTitle.lastIndexOf(" - ");
+  const publisher = splitAt > 0 ? originalTitle.slice(splitAt + 3).trim() : "";
+  const title =
+    splitAt > 0 ? originalTitle.slice(0, splitAt).trim() : originalTitle;
+  const description = plainText(value.description).slice(0, 1000);
+  const publishedAtRaw = safeString(value.pubDate, 100);
+  const publishedTimestamp = Date.parse(publishedAtRaw);
+  const publishedAt = Number.isFinite(publishedTimestamp)
+    ? new Date(publishedTimestamp).toISOString()
+    : new Date().toISOString();
+
+  return {
+    id: safeString(value.guid, 300) || url || String(index),
+    title,
+    source:
+      safeString(value.author, 100) ||
+      publisher ||
+      feedTitle ||
+      "Российские СМИ",
+    url,
+    category: categoryFor(`${originalTitle} ${description}`),
+    description,
+    publishedAt,
+  };
+}
+
+export default function App() {
+  const [store, setStore] = useStore();
+  const today = iso(new Date());
+  const [selected, setSelected] = useState(today);
+  const [view, setView] = useState(() => new Date(`${today}T12:00:00`));
+  const [news, setNews] = useState<News[]>([]);
+  const [newsState, setNewsState] = useState<
+    "loading" | "ready" | "empty" | "error"
+  >("loading");
+  const [newsReload, setNewsReload] = useState(0);
+  const [habitDraft, setHabitDraft] = useState("");
+  const [modal, setModal] = useState<"profile" | "interests" | null>(null);
+  const [profileDraft, setProfileDraft] = useState(store.profile);
+  const [notice, setNotice] = useState("");
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  const dayLogs = store.logs[selected] || {};
+  const completedHabits = store.habits.filter(
+    (habit) => dayLogs[habit.id],
+  ).length;
+  const habitProgress = store.habits.length
+    ? Math.round((completedHabits / store.habits.length) * 100)
+    : 0;
+  const selectedLabel = new Intl.DateTimeFormat("ru-RU", {
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+  }).format(new Date(`${selected}T12:00:00`));
+  const dayNews = useMemo(
+    () => sortNews(news, store.profile, store.feedback),
+    [news, store.profile, store.feedback],
+  );
+  const history = useMemo(() => {
+    const count = (days: number) => {
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      start.setDate(start.getDate() - days + 1);
+      const startKey = iso(start);
+      return Object.entries(store.logs)
+        .filter(([date]) => date >= startKey && date <= today)
+        .reduce(
+          (total, [, values]) =>
+            total + Object.values(values).filter(Boolean).length,
+          0,
+        );
+    };
+    return { week: count(7), month: count(30) };
+  }, [store.logs, today]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab")
+        document.body.classList.add("keyboard-navigation");
+    };
+    const onPointerDown = () =>
+      document.body.classList.remove("keyboard-navigation");
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("pointerdown", onPointerDown);
+      document.body.classList.remove("keyboard-navigation");
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!modal) return;
+    const dialog = modalRef.current;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const getFocusable = () =>
+      Array.from(
+        dialog?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        ) || [],
+      );
+    getFocusable()[0]?.focus();
+
+    const handleDialogKeys = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setModal(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = getFocusable();
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", handleDialogKeys);
+    return () => {
+      document.removeEventListener("keydown", handleDialogKeys);
+      previousFocus?.focus();
+    };
+  }, [modal]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    let timedOut = false;
+    setNewsState("loading");
+    const feedUrl = "https://news.google.com/rss?hl=ru&gl=RU&ceid=RU:ru";
+    const proxyUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}`;
+    const timeout = window.setTimeout(() => {
+      if (!active) return;
+      timedOut = true;
+      controller.abort();
+      setNewsState("error");
+    }, 12000);
+
+    fetch(proxyUrl, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("News feed request failed");
+        return response.json() as Promise<NewsFeedResponse>;
+      })
+      .then((data) => {
+        window.clearTimeout(timeout);
+        if (!active || timedOut) return;
+        if (data.status !== "ok")
+          throw new Error("News feed returned an error");
+        const feedTitle = safeString(data.feed?.title, 100);
+        const items = Array.isArray(data.items) ? data.items.slice(0, 30) : [];
+        const mapped = items
+          .map((item, index) => mapNewsItem(item, index, feedTitle))
+          .filter((item): item is News => item !== null);
+        const unique = [
+          ...new Map(mapped.map((item) => [item.url, item])).values(),
+        ].slice(0, 8);
+        setNews(unique);
+        setNewsState(unique.length ? "ready" : "empty");
+      })
+      .catch(() => {
+        window.clearTimeout(timeout);
+        if (active && !controller.signal.aborted) {
+          setNewsState("error");
+          setNews([]);
+        }
+      });
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [newsReload]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 2800);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const update = (patch: Partial<Store>) =>
+    setStore((previous) => ({ ...previous, ...patch }));
+
+  const addHabit = () => {
+    const title = habitDraft.trim().slice(0, 80);
+    if (!title) return;
+    if (
+      store.habits.some(
+        (habit) =>
+          habit.title.toLocaleLowerCase("ru-RU") ===
+          title.toLocaleLowerCase("ru-RU"),
+      )
+    ) {
+      setNotice("Такая привычка уже есть");
+      return;
+    }
+    const id =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    update({
+      habits: [
+        ...store.habits,
+        {
+          id,
+          title,
+          color: palette[store.habits.length % palette.length],
+          createdAt: today,
+        },
+      ],
+    });
+    setHabitDraft("");
+  };
+
+  const toggleHabit = (id: string) =>
+    update({
+      logs: { ...store.logs, [selected]: { ...dayLogs, [id]: !dayLogs[id] } },
+    });
+
+  const deleteHabit = (id: string) => {
+    const logs = Object.fromEntries(
+      Object.entries(store.logs).map(([date, values]) => [
+        date,
+        Object.fromEntries(
+          Object.entries(values).filter(([habitId]) => habitId !== id),
+        ),
+      ]),
+    );
+    update({ habits: store.habits.filter((habit) => habit.id !== id), logs });
+  };
+
+  const sign = ageAndSign(store.profile.birthDate).sign;
+
+  const entertainment = (kind: "horoscope" | "tarot" | "dice") => {
+    if (kind === "horoscope") {
+      update({
+        horoscope: {
+          ...store.horoscope,
+          [selected]: nextHoroscope(sign, selected, store.horoscope[selected]),
+        },
+      });
+    } else if (kind === "tarot") {
+      update({
+        tarot: { ...store.tarot, [selected]: drawTarot() },
+      });
+    } else {
+      update({
+        dice: {
+          ...store.dice,
+          [selected]: [...(store.dice[selected] || []), rollDice()].slice(-50),
+        },
+      });
+    }
+  };
+
+  const saveProfile = () => {
+    if (
+      profileDraft.birthDate &&
+      (!isValidIsoDate(profileDraft.birthDate) ||
+        profileDraft.birthDate > today)
+    ) {
+      setNotice("Укажи корректную дату рождения не в будущем");
+      return;
+    }
+    update({
+      profile: {
+        name: safeString(profileDraft.name, 60),
+        birthDate: profileDraft.birthDate,
+        interests: [
+          ...new Set(
+            profileDraft.interests.filter((interest) =>
+              interests.includes(interest),
+            ),
+          ),
+        ],
+      },
+    });
+    setModal(null);
+    setNotice("Профиль обновлён, подборка пересчитывается");
+  };
+
+  const openProfile = () => {
+    setProfileDraft(store.profile);
+    setModal("profile");
+  };
+
+  const setFeedback = (id: string, value: "like" | "dislike") => {
+    const feedback = { ...store.feedback };
+    if (feedback[id] === value) delete feedback[id];
+    else feedback[id] = value;
+    update({ feedback });
+  };
+
+  return (
+    <div className="app-shell">
+      <a className="skip-link" href="#calendar">
+        Перейти к содержимому
+      </a>
+      <header className="topbar">
+        <a className="brand" href="#top" aria-label="Мой день — наверх">
+          <div className="brand-mark">
+            <Sun size={19} strokeWidth={2.2} />
+          </div>
+          <div>
+            <strong>мой день</strong>
+            <span>личный ритм и новости</span>
+          </div>
+        </a>
+        <nav className="main-nav" aria-label="Основная навигация">
+          <a href="#calendar">План</a>
+          <a href="#habits">Привычки</a>
+          <a href="#news">Новости</a>
+          <a href="#rituals">Пауза</a>
+        </nav>
+        <div className="top-actions">
+          <span className="today-label">
+            {new Intl.DateTimeFormat("ru-RU", {
+              weekday: "short",
+              day: "numeric",
+              month: "short",
+            }).format(new Date())}
+          </span>
+          <button
+            className="profile-action"
+            onClick={openProfile}
+            aria-label="Открыть профиль"
+          >
+            <UserRound size={16} />
+            <span>Профиль</span>
+          </button>
+        </div>
+      </header>
+      <main id="top">
+        <section className="intro">
+          <div>
+            <p className="eyebrow">ТВОЙ ДЕНЬ · ПЕРСОНАЛЬНАЯ ЛЕНТА</p>
+            <h1>
+              {store.profile.name
+                ? `Добрый день, ${store.profile.name}`
+                : "Собери свой день"}
+            </h1>
+            <p className="intro-copy">
+              Календарь, привычки и новости — всё важное на сегодня.
+            </p>
+          </div>
+          <ProfileCard profile={store.profile} onOpen={openProfile} />
+          <aside className="day-overview" aria-label="Сводка по выбранному дню">
+            <div className="overview-head">
+              <div>
+                <span className="overview-label">
+                  {selected === today ? "СЕГОДНЯ" : "ВЫБРАННЫЙ ДЕНЬ"}
+                </span>
+                <strong>{selectedLabel}</strong>
+              </div>
+              <div className="overview-count">
+                <strong>
+                  {completedHabits}
+                  <span>/{store.habits.length}</span>
+                </strong>
+                <small>привычек</small>
+              </div>
+            </div>
+            <div
+              className="overview-progress"
+              role="progressbar"
+              aria-label="Выполнение привычек"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={habitProgress}
+              aria-valuetext={`${completedHabits} из ${store.habits.length} привычек выполнено`}
+            >
+              <span style={{ width: `${habitProgress}%` }} />
+            </div>
+            <div className="overview-foot">
+              <span>
+                {store.habits.length
+                  ? `${completedHabits} из ${store.habits.length} выполнено`
+                  : "Добавь первую привычку"}
+              </span>
+              {store.habits.length > 0 && <span>{habitProgress}%</span>}
+            </div>
+          </aside>
+        </section>
+        <section className="dashboard-grid" aria-label="Панель на день">
+          <CalendarCard
+            selected={selected}
+            today={today}
+            view={view}
+            logs={store.logs}
+            onSelect={setSelected}
+            onViewChange={setView}
+            onToday={() => {
+              setSelected(today);
+              setView(new Date(`${today}T12:00:00`));
+            }}
+          />
+          <HabitsCard
+            selected={selected}
+            habits={store.habits}
+            logs={dayLogs}
+            history={history}
+            draft={habitDraft}
+            onDraftChange={setHabitDraft}
+            onAdd={addHabit}
+            onToggle={toggleHabit}
+            onDelete={deleteHabit}
+          />
+          <NewsFeed
+            news={dayNews}
+            state={newsState}
+            profile={store.profile}
+            feedback={store.feedback}
+            onRetry={() => setNewsReload((value) => value + 1)}
+            onFeedback={setFeedback}
+            onReset={() => update({ feedback: {} })}
+            onInterests={() => {
+              setProfileDraft(store.profile);
+              setModal("interests");
+            }}
+          />
+          <EntertainmentCard
+            selected={selected}
+            store={store}
+            sign={sign}
+            affirmation={store.affirmations[selected]}
+            onEntertainment={entertainment}
+            onAffirmation={() =>
+              update({
+                affirmations: {
+                  ...store.affirmations,
+                  [selected]: randomAffirmation(),
+                },
+              })
+            }
+          />
+        </section>
+      </main>
+      {notice && (
+        <div className="toast" role="status" aria-live="polite">
+          <Check size={16} />
+          {notice}
+        </div>
+      )}
+      {modal && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setModal(null);
+          }}
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-title"
+            ref={modalRef}
+          >
+            <button
+              className="modal-close"
+              onClick={() => setModal(null)}
+              aria-label="Закрыть окно"
+            >
+              <X size={18} />
+            </button>
+            <p className="eyebrow">НАСТРОЙКИ</p>
+            <h2 id="modal-title">
+              {modal === "interests" ? "Интересы" : "Твой профиль"}
+            </h2>
+            {modal === "profile" && (
+              <>
+                <label>
+                  Имя
+                  <input
+                    value={profileDraft.name}
+                    maxLength={60}
+                    onChange={(event) =>
+                      setProfileDraft({
+                        ...profileDraft,
+                        name: event.target.value,
+                      })
+                    }
+                    placeholder="Например, Маша"
+                  />
+                </label>
+                <label>
+                  Дата рождения
+                  <input
+                    type="date"
+                    value={profileDraft.birthDate}
+                    max={today}
+                    onChange={(event) =>
+                      setProfileDraft({
+                        ...profileDraft,
+                        birthDate: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                {profileDraft.birthDate &&
+                  (() => {
+                    const meta = ageAndSign(profileDraft.birthDate);
+                    return meta.age === null ? null : (
+                      <div className="profile-result" aria-live="polite">
+                        {formatAge(meta.age)} · {meta.sign}
+                      </div>
+                    );
+                  })()}
+              </>
+            )}
+            <p className="field-label" id="interest-label">
+              Что тебе интересно?
+            </p>
+            <div
+              className="interest-chips"
+              role="group"
+              aria-labelledby="interest-label"
+            >
+              {interests.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className={
+                    profileDraft.interests.includes(item)
+                      ? "selected-interest"
+                      : ""
+                  }
+                  aria-pressed={profileDraft.interests.includes(item)}
+                  onClick={() =>
+                    setProfileDraft({
+                      ...profileDraft,
+                      interests: profileDraft.interests.includes(item)
+                        ? profileDraft.interests.filter(
+                            (interest) => interest !== item,
+                          )
+                        : [...profileDraft.interests, item],
+                    })
+                  }
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+            <div className="modal-footer">
+              <button
+                className="secondary-button"
+                onClick={() => setModal(null)}
+              >
+                Отмена
+              </button>
+              <button className="primary-button" onClick={saveProfile}>
+                Сохранить
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

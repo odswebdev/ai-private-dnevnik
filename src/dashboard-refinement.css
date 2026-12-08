@@ -1,0 +1,170 @@
+/* Dashboard hierarchy: a compact day summary, utility rail, primary news feed, secondary pause. */
+.intro {
+  align-items: center;
+  gap: 32px;
+}
+.intro > div:first-child {
+  min-width: 0;
+}
+.day-overview {
+  flex: 0 0 290px;
+  padding: 15px 17px 13px;
+  border: 1px solid rgb(255 255 255 / 6%);
+  border-radius: 15px;
+  background: rgb(26 31 25 / 62%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 3%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.overview-head,
+.overview-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.overview-head > div:first-child {
+  display: grid;
+  gap: 5px;
+}
+.overview-label {
+  color: #a6b095;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+}
+.overview-head > div:first-child strong {
+  color: #e7ede1;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.overview-count {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+.overview-count strong {
+  color: var(--yellow);
+  font-size: 17px;
+  letter-spacing: -0.05em;
+}
+.overview-count strong span {
+  color: #8f9a86;
+  font-size: 11px;
+  font-weight: 500;
+}
+.overview-count small {
+  color: #899385;
+  font-size: 9px;
+}
+.overview-progress {
+  height: 4px;
+  margin: 12px 0 8px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #30392b;
+}
+.overview-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--yellow);
+  box-shadow: 0 0 10px #c7ff4340;
+  transition: width 0.25s ease;
+}
+.overview-foot {
+  color: #929c8d;
+  font-size: 9px;
+}
+.overview-foot span:last-child {
+  color: #cce99c;
+  font-weight: 700;
+}
+.dashboard-grid {
+  grid-template-rows: auto auto auto;
+}
+.calendar-card {
+  grid-column: 1;
+  grid-row: 1;
+}
+.habits-card {
+  grid-column: 1;
+  grid-row: 2;
+}
+.news-card {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+.astro-card {
+  grid-column: 1 / 3;
+  grid-row: 3;
+}
+.astro-card .entertainment-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.astro-card .entertainment-grid .dice-block {
+  grid-column: auto;
+}
+.astro-card .entertainment-block,
+.astro-card .dice-block {
+  min-height: 124px;
+}
+.astro-card .disclaimer {
+  margin: 10px 0 14px;
+}
+/* No decorative halo after pointer clicks; retain a visible keyboard-only indicator. */
+.add-habit input:focus,
+.modal input:focus {
+  border-color: #343d31;
+  box-shadow: none;
+  outline: none;
+}
+.add-habit input:focus-visible,
+.modal input:focus-visible {
+  outline: none;
+}
+.keyboard-navigation .add-habit input:focus,
+.keyboard-navigation .modal input:focus {
+  border-color: #9ab66b;
+  outline: 2px solid #c7ff4380;
+  outline-offset: 2px;
+}
+@media (max-width: 980px) {
+  .astro-card .entertainment-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .astro-card .entertainment-grid .dice-block {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 760px) {
+  .intro {
+    display: block;
+  }
+  .day-overview {
+    margin-top: 18px;
+    width: 100%;
+  }
+  .news-card {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .calendar-card,
+  .habits-card,
+  .astro-card {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .astro-card .entertainment-grid {
+    display: block;
+  }
+  .astro-card .entertainment-grid .dice-block {
+    grid-column: auto;
+  }
+  .astro-card .entertainment-block,
+  .astro-card .dice-block {
+    min-height: 94px;
+  }
+}
