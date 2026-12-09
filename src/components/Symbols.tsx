@@ -362,95 +362,122 @@ export function TarotEmblem({
       >
         {romanNumeral(index)}
       </text>
-      <g transform="translate(32 53) scale(1.9)">
+      {/* Знак карты — крупно по центру, под номером аркана. */}
+      <g transform="translate(14 42) scale(2.05)">
         <CardGlyph name={glyph} />
       </g>
     </svg>
   );
 }
 
+/** Точки на грани кубика в локальной сетке 0–100. */
 const pipLayout: Record<number, [number, number][]> = {
-  1: [[20, 24]],
+  1: [[50, 50]],
   2: [
-    [13, 18],
-    [27, 30],
+    [28, 28],
+    [72, 72],
   ],
   3: [
-    [13, 17],
-    [20, 24],
-    [27, 31],
+    [28, 28],
+    [50, 50],
+    [72, 72],
   ],
   4: [
-    [13, 17],
-    [27, 17],
-    [13, 31],
-    [27, 31],
+    [28, 28],
+    [72, 28],
+    [28, 72],
+    [72, 72],
   ],
   5: [
-    [13, 17],
-    [27, 17],
-    [20, 24],
-    [13, 31],
-    [27, 31],
+    [28, 28],
+    [72, 28],
+    [50, 50],
+    [28, 72],
+    [72, 72],
   ],
   6: [
-    [13, 17],
-    [27, 17],
-    [13, 24],
-    [27, 24],
-    [13, 31],
-    [27, 31],
+    [28, 25],
+    [72, 25],
+    [28, 50],
+    [72, 50],
+    [28, 75],
+    [72, 75],
   ],
 };
 
-/** Кубик в лёгкой изометрии: грань с точками показывает выпавшее число. */
+/**
+ * Кубик в изометрии: три грани с разной освещённостью и точками на передней.
+ * Матрица `pipMatrix` ложит плоскую сетку точек на наклонную грань — точки
+ * становятся эллипсами, и кубик читается объёмным, а не нарисованным «в лоб».
+ */
+const pipMatrix = "matrix(0.16 0.08 0 0.2 8 14)";
+
 export function DieFace({ value }: { value?: number }) {
   const pips = value ? pipLayout[value] ?? [] : [];
   const empty = !value;
   return (
     <svg
       className={`die-face${empty ? " die-face--empty" : ""}`}
-      viewBox="0 0 40 40"
+      viewBox="0 0 48 48"
       aria-hidden="true"
       focusable="false"
     >
-      {/* До первого броска — контур кубика: понятно, что его можно нажать,
-          но выдуманного числа нет. */}
+      <defs>
+        <linearGradient id="die-top" x1="0" y1="0" x2="0.6" y2="1">
+          <stop offset="0" stopColor="currentColor" stopOpacity="1" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0.82" />
+        </linearGradient>
+        <linearGradient id="die-front" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="currentColor" stopOpacity="0.92" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0.7" />
+        </linearGradient>
+        <linearGradient id="die-side" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="currentColor" stopOpacity="0.55" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0.38" />
+        </linearGradient>
+      </defs>
+
       {empty ? (
         <g
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.3"
-          strokeDasharray="3 3"
+          strokeWidth="1.4"
+          strokeDasharray="3.2 3.2"
           strokeLinejoin="round"
         >
-          <path d="M6 12 20 4l14 8-14 8Z" />
-          <path d="M6 12v16l14 8 14-8V12" />
-          <path d="M20 20v16" />
+          <path d="M24 6 40 14v20L24 42 8 34V14Z" />
+          <path d="M8 14l16 8 16-8M24 22v20" />
         </g>
       ) : (
         <>
-          <path d="M6 12 20 4l14 8-14 8Z" fill="currentColor" opacity="0.62" />
-          <path d="M34 12v16l-14 8V20Z" fill="currentColor" opacity="0.42" />
-          <rect
-            x="6"
-            y="12"
-            width="28"
-            height="24"
-            rx="4.5"
-            fill="currentColor"
+          {/* тень под кубиком — мягко «ставит» его на плитку */}
+          <ellipse cx="24" cy="44.5" rx="14" ry="2.6" fill="currentColor" opacity="0.18" />
+          {/* верхняя грань */}
+          <path d="M24 6 40 14 24 22 8 14Z" fill="url(#die-top)" />
+          {/* правая грань */}
+          <path d="M40 14v20l-16 8V22Z" fill="url(#die-side)" />
+          {/* передняя грань: она же несёт точки */}
+          <path d="M8 14v20l16 8V22Z" fill="url(#die-front)" />
+          <g transform={pipMatrix}>
+            {pips.map(([x, y], index) => (
+              <circle
+                key={`${x}-${y}-${index}`}
+                cx={x}
+                cy={y}
+                r="9"
+                fill="var(--die-pip, #2a1020)"
+              />
+            ))}
+          </g>
+          {/* тонкий контур рёбер, чтобы грани не сливались */}
+          <path
+            d="M24 6 40 14v20L24 42 8 34V14Z M8 14l16 8 16-8M24 22v20"
+            fill="none"
             stroke="currentColor"
-            strokeWidth="1.2"
+            strokeWidth="0.8"
+            strokeOpacity="0.5"
+            strokeLinejoin="round"
           />
-          {pips.map(([x, y], index) => (
-            <circle
-              key={`${x}-${y}-${index}`}
-              cx={x}
-              cy={y}
-              r="2.5"
-              fill="var(--die-pip, #2a1020)"
-            />
-          ))}
         </>
       )}
     </svg>

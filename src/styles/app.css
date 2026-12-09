@@ -1661,9 +1661,9 @@ main {
   display: grid;
   place-items: center;
   align-self: flex-start;
-  width: 62px;
-  height: 62px;
-  padding: 6px;
+  width: 84px;
+  height: 84px;
+  padding: 4px;
   margin-top: auto;
   /* Рамки нет: на кнопке сразу кубик, плитка вокруг не рисуется. */
   border: 0;
@@ -1701,8 +1701,8 @@ main {
 
 @media (pointer: coarse) {
   .dice-button {
-    width: 64px;
-    height: 64px;
+    width: 92px;
+    height: 92px;
   }
 }
 
