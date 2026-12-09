@@ -1041,9 +1041,7 @@ export default function App() {
                 onClick={openHabitModal}
               >
                 <Plus size={14} aria-hidden="true" />
-                {store.habits.length
-                  ? "Добавить привычку"
-                  : "Добавить первую привычку"}
+                Добавить привычку
               </button>
               {currentStreak > 0 ? (
                 <span className="overview-streak">

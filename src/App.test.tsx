@@ -387,7 +387,7 @@ describe("dashboard scenarios", () => {
     await screen.findByRole("link", { name: "Новый городской проект" });
 
     await user.click(
-      screen.getByRole("button", { name: /Добавить первую привычку/i }),
+      screen.getByRole("button", { name: /Добавить привычку/i }),
     );
     const dialog = screen.getByRole("dialog");
     expect(
@@ -410,6 +410,56 @@ describe("dashboard scenarios", () => {
     expect(
       screen.getByRole("button", { name: /Добавить привычку/i }),
     ).toBeTruthy();
+  });
+
+  it("shows the zodiac watermark only when the birth date is set", async () => {
+    const { container, unmount } = render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    expect(container.querySelector(".block-art--zodiac")).toBeNull();
+    // Декоративная графика скрыта от скринридера.
+    unmount();
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ profile: { name: "Аня", birthDate: "1995-07-25" } }),
+    );
+    const second = render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    const art = second.container.querySelector(".block-art--zodiac");
+    expect(art).toBeTruthy();
+    expect(art?.getAttribute("aria-hidden")).toBe("true");
+    expect(art?.textContent).toContain("♌");
+  });
+
+  it("shows the drawn tarot card as a block watermark", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    const panel = document.getElementById("rituals")!;
+    expect(container.querySelector(".block-art--tarot")).toBeNull();
+
+    await user.click(within(panel).getByRole("button", { name: "Вытянуть карту" }));
+    const art = container.querySelector(".block-art--tarot");
+    expect(art).toBeTruthy();
+    // Номер аркана римскими цифрами; у «Шута» он нулевой — отсюда «0».
+    expect(art?.textContent?.trim()).toMatch(/^(0|[IVX]+)$/);
+  });
+
+  it("puts the rolled number on the dice button as pips", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    const panel = document.getElementById("rituals")!;
+
+    expect(container.querySelectorAll(".die-face circle")).toHaveLength(0);
+    await user.click(within(panel).getByRole("button", { name: /Бросить кубик/ }));
+
+    const value = Number(
+      within(panel).getByRole("button", { name: /Бросить кубик/ }).textContent,
+    );
+    expect(value).toBeGreaterThanOrEqual(1);
+    expect(value).toBeLessThanOrEqual(6);
+    expect(container.querySelectorAll(".die-face circle")).toHaveLength(value);
   });
 
   it("reveals entertainment only after a click and personalises the horoscope", async () => {

@@ -1,6 +1,7 @@
 import { Coffee, Dices, Moon, Sparkles, Star } from "lucide-react";
 import { Card } from "./Card";
 import type { Store } from "../types";
+import { DieFace, TarotEmblem, ZodiacEmblem } from "./Symbols";
 import { tarotReading } from "../lib/entertainment";
 
 type Props = {
@@ -46,6 +47,8 @@ export function EntertainmentCard({
       </p>
       <div className="entertainment-grid">
         <div className="entertainment-block horoscope">
+          {/* Полупрозрачный знак зодиака на весь блок — только когда есть дата рождения. */}
+          {sign ? <ZodiacEmblem sign={sign} /> : null}
           <div className="ent-head">
             <span className="ent-icon" aria-hidden="true">
               <Star size={17} />
@@ -70,6 +73,8 @@ export function EntertainmentCard({
         </div>
 
         <div className="entertainment-block tarot">
+          {/* Карта, которая выпала, — та же, что названа в описании. */}
+          {tarot ? <TarotEmblem name={tarot.name} reversed={tarot.reversed} /> : null}
           <div className="ent-head">
             <span className="ent-icon" aria-hidden="true">
               <Moon size={17} />
@@ -130,9 +135,14 @@ export function EntertainmentCard({
           <button
             className="dice-button"
             onClick={() => onEntertainment("dice")}
-            aria-label="Бросить кубик"
+            aria-label={
+              lastDice
+                ? `Бросить кубик, последний бросок: ${lastDice}`
+                : "Бросить кубик"
+            }
             title="Бросить кубик"
           >
+            <DieFace value={lastDice} />
             <span key={`roll-${rolls.length}-${lastDice}`} className="dice-value">
               {lastDice || "—"}
             </span>
