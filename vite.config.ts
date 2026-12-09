@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -20,5 +21,14 @@ export default defineConfig({
   base: "./",
   build: {
     target: "es2020",
+  },
+  test: {
+    // Пул потоков, а не форков: в CI и в контейнерах с малым объёмом памяти
+    // форк-воркер иногда не успевает стартовать за отведённый таймаут,
+    // и прогон падает с «Failed to start forks worker». Здесь же 41 тест
+    // проходит за ~9 секунд вместо ~85.
+    pool: "threads",
+    testTimeout: 20000,
+    hookTimeout: 20000,
   },
 });

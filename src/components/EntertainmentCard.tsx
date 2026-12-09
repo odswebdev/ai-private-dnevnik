@@ -12,6 +12,11 @@ type Props = {
   onAffirmation: () => void;
 };
 
+// После тире предложение продолжается — первая буква строчная.
+function lowerFirst(value: string) {
+  return value.charAt(0).toLowerCase() + value.slice(1);
+}
+
 export function EntertainmentCard({
   selected,
   store,
@@ -76,7 +81,7 @@ export function EntertainmentCard({
             className={`tarot-reveal${store.tarot[selected] ? " tarot-reveal--flip" : ""}`}
           >
             {tarot
-              ? `«${tarot.name}»${tarot.reversed ? " (перевёрнутая)" : ""} — ${tarot.meaning}`
+              ? `«${tarot.name}»${tarot.reversed ? " (перевёрнутая)" : ""} — ${lowerFirst(tarot.meaning)}`
               : "Вытяни карту, когда захочется"}
           </span>
           <button

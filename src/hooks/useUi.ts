@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 /**
  * Активный пункт меню: секция, которая сейчас занимает верхнюю часть экрана.
@@ -110,8 +110,11 @@ export function useTheme() {
     }
   }, [theme]);
 
-  const toggle = () =>
-    setTheme((current) => (current === "aura" ? "dawn" : "aura"));
+  // Стабильная ссылка: от неё зависит подписка на горячую клавишу «d».
+  const toggle = useCallback(
+    () => setTheme((current) => (current === "aura" ? "dawn" : "aura")),
+    [],
+  );
 
   return { theme, toggle } as const;
 }

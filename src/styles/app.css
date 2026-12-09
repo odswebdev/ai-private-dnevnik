@@ -782,7 +782,12 @@ main {
 }
 
 .interest-link {
-  padding: 0;
+  /* Не padding: 0 — цель нажатия была 132×19 px, ниже минимума 24 px
+     по WCAG 2.5.8. Вертикальные отступы компенсированы отрицательным
+     margin, чтобы строка не разъезжалась. */
+  min-height: 32px;
+  padding: 6px 8px;
+  margin: -6px -8px;
   color: var(--accent-ink);
   font-size: var(--text-xs);
   text-decoration: underline;
@@ -806,12 +811,17 @@ main {
 }
 
 .calendar-nav strong {
+  min-width: 0;
+  overflow: hidden;
   font-family: var(--font-display);
-  font-size: 1.6rem;
+  /* Размер от ширины экрана: на 320 px «Декабрь» больше не наезжает на год. */
+  font-size: clamp(1.15rem, 4.6vw, 1.6rem);
   font-weight: var(--weight-display);
   letter-spacing: -0.01em;
   line-height: 1;
+  text-overflow: ellipsis;
   text-transform: capitalize;
+  white-space: nowrap;
 }
 
 .calendar-nav .calendar-year {
@@ -1397,8 +1407,8 @@ main {
 .feedback button {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--r-pill);
   color: var(--ink-3);
   transition:
@@ -2235,7 +2245,9 @@ main {
   }
 
   .profile-action {
-    padding: 0 4px;
+    justify-content: center;
+    min-width: 40px;
+    padding: 0 6px;
   }
 
   .main-nav {
@@ -2307,6 +2319,31 @@ main {
 
 /* ---------- Уважение к настройкам движения ---------- */
 
+/* На тач-устройствах цели нажатия — не меньше 44×44 px. */
+@media (pointer: coarse) {
+  .feedback button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .icon-button,
+  .round-button,
+  .profile-action {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .check-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .text-button,
+  .interest-link {
+    min-height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -2359,6 +2396,20 @@ main {
   .topbar--scrolled {
     background: var(--base);
   }
+}
+
+/* Текст только для скринридеров (WCAG 2.5.3: подпись кнопки должна
+   содержать её видимый текст, поэтому подсказки не прячутся в aria-label). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ---------- Печать ---------- */

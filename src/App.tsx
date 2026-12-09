@@ -402,6 +402,9 @@ export default function App() {
       if (event.key === "n" || event.key === "т") {
         event.preventDefault();
         habitInputRef.current?.focus();
+      } else if (event.key === "d" || event.key === "в") {
+        event.preventDefault();
+        toggleTheme();
       } else if (event.key === "t" || event.key === "е") {
         event.preventDefault();
         setSelected(today);
@@ -414,7 +417,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
-  }, [modal, today, reducedMotion]);
+  }, [modal, today, reducedMotion, toggleTheme]);
 
   // Подсветка плитки под курсором (CSS-переменные читает visual-polish.css).
   const pointerFrame = useRef(0);
@@ -723,7 +726,7 @@ export default function App() {
         Перейти к содержимому
       </a>
       <header className={`topbar${scrolled ? " topbar--scrolled" : ""}`}>
-        <a className="brand" href="#top" aria-label="Мой день — наверх">
+        <a className="brand" href="#top">
           <div className="brand-mark">
             <Sun size={19} strokeWidth={2.2} />
           </div>
@@ -731,6 +734,7 @@ export default function App() {
             <strong>мой день</strong>
             <span>личный ритм и новости</span>
           </div>
+          <span className="sr-only">— на главную</span>
         </a>
         <nav className="main-nav" aria-label="Основная навигация">
           {[
@@ -803,7 +807,7 @@ export default function App() {
             </p>
             <p className="shortcut-hint">
               <kbd>n</kbd> — новая привычка, <kbd>t</kbd> — вернуться к
-              сегодня
+              сегодня, <kbd>d</kbd> — тема
             </p>
           </div>
           <ProfileCard profile={store.profile} onOpen={openProfile} />
@@ -857,6 +861,7 @@ export default function App() {
               today={today}
               view={view}
               logs={store.logs}
+              habitsTotal={store.habits.length}
               onSelect={setSelected}
               onViewChange={setView}
               onToday={() => {
@@ -927,6 +932,9 @@ export default function App() {
           </span>
           <span>
             <kbd>t</kbd> сегодня
+          </span>
+          <span>
+            <kbd>d</kbd> тема
           </span>
           <span>© {new Date().getFullYear()} личный кабинет</span>
         </div>

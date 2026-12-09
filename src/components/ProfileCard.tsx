@@ -26,7 +26,7 @@ export function ProfileCard({ profile, onOpen }: Props) {
       (profile.birthDate
         ? "Возраст и знак зодиака появятся после сохранения"
         : "Добавьте дату рождения")
-    : "Дата рождения, знак зодиака и интересы";
+    : "Дата рождения и интересы";
 
   const title = profile.birthDate
     ? `Профиль: ${profile.name || "без имени"} · дата рождения ${formatDate(profile.birthDate)}`
@@ -36,9 +36,6 @@ export function ProfileCard({ profile, onOpen }: Props) {
     <button
       className={`profile-pill${filled ? "" : " profile-pill--empty"}`}
       onClick={onOpen}
-      aria-label={
-        filled ? "Открыть настройки профиля" : "Добавить профиль"
-      }
       title={title}
     >
       <div className="avatar" aria-hidden="true">
@@ -49,6 +46,13 @@ export function ProfileCard({ profile, onOpen }: Props) {
         <span>{secondLine}</span>
       </div>
       <ChevronRight className="profile-chevron" size={17} aria-hidden="true" />
+      {/*
+        Название кнопки = видимый текст + подсказка действия: aria-label,
+        не содержащий видимый текст, нарушает WCAG 2.5.3 (label in name).
+      */}
+      <span className="sr-only">
+        {filled ? "Открыть настройки профиля" : "Добавить профиль"}
+      </span>
     </button>
   );
 }

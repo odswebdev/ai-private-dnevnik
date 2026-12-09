@@ -91,16 +91,19 @@ export function NewsFeed({
             <RefreshCw size={14} aria-hidden="true" />
             <span>Обновить</span>
           </button>
-          <button
-            className="text-button"
-            type="button"
-            onClick={onReset}
-            aria-label="Сбросить адаптацию новостей"
-            title="Сбросить адаптацию"
-          >
-            <Trash2 size={14} aria-hidden="true" />
-            <span>Сбросить адаптацию</span>
-          </button>
+          {/* Сбрасывать нечего, пока лента не загрузилась. */}
+          {state === "ready" && (
+            <button
+              className="text-button"
+              type="button"
+              onClick={onReset}
+              aria-label="Сбросить адаптацию новостей"
+              title="Сбросить адаптацию"
+            >
+              <Trash2 size={14} aria-hidden="true" />
+              <span>Сбросить адаптацию</span>
+            </button>
+          )}
         </>
       }
     >
@@ -120,16 +123,18 @@ export function NewsFeed({
           </button>
         </div>
       </div>
-      <p className="ranking-legend">
-        Порядок: совпадение с интересом +6, свежесть до +3,
-        «интересно» +4, «не интересно» −6. Наведите на новость, чтобы увидеть
-        её счёт.
-      </p>
+      {/* Легенда нужна только когда есть что сортировать. */}
+      {state === "ready" && (
+        <p className="ranking-legend">
+          Порядок: совпадение с интересом +6, свежесть до +3, «интересно» +4,
+          «не интересно» −6. Наведите на новость, чтобы увидеть её счёт.
+        </p>
+      )}
       {state === "loading" && <NewsSkeleton />}
       {state === "error" && (
-        <ErrorState onRetry={onRetry}>
-          Российская новостная лента временно недоступна. Попробуй обновить её
-          позже.
+        <ErrorState title="Новости не загрузились" onRetry={onRetry}>
+          Сервис ленты не ответил. Проверь соединение и попробуй ещё раз —
+          остальные блоки работают без сети.
         </ErrorState>
       )}
       {state === "empty" && (

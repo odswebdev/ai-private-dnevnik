@@ -14,6 +14,7 @@ type Props = {
   today: string;
   view: Date;
   logs: Logs;
+  habitsTotal: number;
   onSelect: (date: string) => void;
   onViewChange: (date: Date) => void;
   onToday: () => void;
@@ -31,6 +32,7 @@ export function CalendarCard({
   today,
   view,
   logs,
+  habitsTotal,
   onSelect,
   onViewChange,
   onToday,
@@ -143,8 +145,11 @@ export function CalendarCard({
               <span className="day day-empty" key={key} aria-hidden="true" />
             );
           const todayLabel = key === today ? " — сегодня" : "";
-          const loggedLabel = Object.values(logs[key] || {}).some(Boolean)
-            ? " — есть отметки"
+          const marked = Object.values(logs[key] || {}).filter(Boolean).length;
+          const loggedLabel = marked
+            ? habitsTotal
+              ? ` — отмечено ${marked} из ${habitsTotal}`
+              : ` — отмечено ${marked}`
             : "";
           return (
             <button
@@ -159,6 +164,7 @@ export function CalendarCard({
               onKeyDown={(event) => handleDayKeyDown(event, day)}
               tabIndex={key === selected ? 0 : -1}
               aria-label={`${spokenDate.format(day)}${todayLabel}${loggedLabel}`}
+              title={`${spokenDate.format(day)}${todayLabel}${loggedLabel}`}
               aria-pressed={key === selected}
               aria-current={key === today ? "date" : undefined}
             >

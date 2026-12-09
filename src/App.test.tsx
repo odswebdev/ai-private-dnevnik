@@ -15,12 +15,21 @@ import { iso } from "./lib/dates";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
 const STORAGE_KEY = "my-day-dashboard-v1";
+
+// Дата публикации считается от текущего момента, иначе тест на причину
+// ранжирования («Свежее: менее суток») начинает падать на следующий день.
+function hoursAgo(hours: number) {
+  const date = new Date(Date.now() - hours * 3600 * 1000);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:00`;
+}
+
 const validItem = {
   guid: "news-1",
   title: "Новый городской проект - РИА Новости",
   link: "https://ria.ru/example",
   author: "",
-  pubDate: "2026-12-08 10:00:00",
+  pubDate: hoursAgo(2),
   description: "<p>Короткое описание события.</p>",
 };
 
@@ -252,7 +261,7 @@ describe("dashboard scenarios", () => {
     );
     render(<App />);
     expect(
-      await screen.findByText(/новостная лента временно недоступна/i),
+      await screen.findByText(/Новости не загрузились/),
     ).toBeTruthy();
     expect(
       screen.getByRole("heading", { name: "Собери свой день" }),
@@ -286,7 +295,7 @@ describe("dashboard scenarios", () => {
     expect(
       await screen.findByRole("link", { name: "Новый городской проект" }),
     ).toBeTruthy();
-    expect(screen.queryByText(/новостная лента временно недоступна/i)).toBeNull();
+    expect(screen.queryByText(/Новости не загрузились/)).toBeNull();
   });
 
   it("shows age, zodiac sign and interest count right on the dashboard", async () => {
@@ -295,7 +304,7 @@ describe("dashboard scenarios", () => {
     await screen.findByRole("link", { name: "Новый городской проект" });
 
     expect(
-      screen.getByRole("button", { name: "Добавить профиль" }).textContent,
+      screen.getByRole("button", { name: /Добавить профиль/ }).textContent,
     ).toContain("Добавить профиль");
 
     await user.click(screen.getByRole("button", { name: "Открыть профиль" }));
@@ -308,7 +317,7 @@ describe("dashboard scenarios", () => {
     await user.click(within(dialog).getByRole("button", { name: "Сохранить" }));
 
     const pill = screen.getByRole("button", {
-      name: "Открыть настройки профиля",
+      name: /Открыть настройки профиля/,
     });
     expect(pill.textContent).toContain("Аня");
     expect(pill.textContent).toContain("31 год");
@@ -502,6 +511,20 @@ describe("интерактив и устойчивость", () => {
     await user.click(back);
     expect(document.documentElement.dataset.theme).toBe("aura");
     expect(localStorage.getItem("my-day-theme")).toBe("aura");
+  });
+
+  it("горячая клавиша d переключает тему", async () => {
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    expect(document.documentElement.dataset.theme).toBe("aura");
+    fireEvent.keyDown(window, { key: "d" });
+    await waitFor(() => {
+      expect(document.documentElement.dataset.theme).toBe("dawn");
+    });
+    fireEvent.keyDown(window, { key: "d" });
+    await waitFor(() => {
+      expect(document.documentElement.dataset.theme).toBe("aura");
+    });
   });
 
   it("полоски ритма показывают прогресс дней и переключают дату", async () => {
