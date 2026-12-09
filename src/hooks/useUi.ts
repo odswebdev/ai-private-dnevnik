@@ -74,29 +74,29 @@ export function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-export type Theme = "paper" | "night";
+export type Theme = "aura" | "dawn";
 
 const THEME_KEY = "my-day-theme";
+
+export const THEMES: readonly Theme[] = ["aura", "dawn"];
 
 function readTheme(): Theme {
   try {
     const saved = localStorage.getItem(THEME_KEY);
-    if (saved === "paper" || saved === "night") return saved;
+    // Старые значения («paper»/«night») из прошлой дизайн-системы тоже понимаем.
+    if (saved === "aura" || saved === "dawn") return saved;
+    if (saved === "night") return "aura";
+    if (saved === "paper") return "dawn";
   } catch {
-    // приватный режим — просто идём по системной настройке
+    // приватный режим — работаем на теме по умолчанию
   }
-  if (typeof window.matchMedia === "function") {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "night"
-      : "paper";
-  }
-  return "paper";
+  return "aura";
 }
 
 /**
- * Тема интерфейса: «paper» (тёплая бумага) или «night» (чернильная ночь).
- * Выбор сохраняется, а самый первый рендер до гидратации ставит
- * data-theme инлайн-скрипт в index.html — поэтому вспышки светлого экрана нет.
+ * Тема интерфейса: «aura» (сливовая ночь, основная) или «dawn» (светлый
+ * рассвет). Выбор сохраняется, а самый первый рендер до гидратации ставит
+ * data-theme инлайн-скрипт в index.html — поэтому вспышки чужой темы нет.
  */
 export function useTheme() {
   const [theme, setTheme] = useState<Theme>(readTheme);
@@ -111,7 +111,7 @@ export function useTheme() {
   }, [theme]);
 
   const toggle = () =>
-    setTheme((current) => (current === "paper" ? "night" : "paper"));
+    setTheme((current) => (current === "aura" ? "dawn" : "aura"));
 
   return { theme, toggle } as const;
 }

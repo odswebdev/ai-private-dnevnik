@@ -1,16 +1,15 @@
 <!doctype html>
-<html lang="ru" data-theme="paper">
+<html lang="ru" data-theme="aura">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Мой день — привычки, календарь и новости</title>
     <meta
       name="description"
-      content="Личный календарь-альманах: привычки с историей и сериями, российские новости с объяснением подборки, гороскоп, Таро и кубик решений."
+      content="Личный календарь: привычки с историей и сериями, российские новости с объяснением подборки, гороскоп, Таро и кубик решений."
     />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3eee3" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100d" />
+    <meta name="theme-color" content="#4a1c30" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Мой день — личный календарь и новости" />
     <meta
@@ -28,15 +27,10 @@
       (function () {
         try {
           var saved = localStorage.getItem("my-day-theme");
-          var system =
-            window.matchMedia &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches
-              ? "night"
-              : "paper";
-          document.documentElement.dataset.theme =
-            saved === "night" || saved === "paper" ? saved : system;
+          var map = { aura: "aura", dawn: "dawn", night: "aura", paper: "dawn" };
+          document.documentElement.dataset.theme = map[saved] || "aura";
         } catch (error) {
-          document.documentElement.dataset.theme = "paper";
+          document.documentElement.dataset.theme = "aura";
         }
       })();
     </script>

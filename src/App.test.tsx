@@ -490,18 +490,18 @@ describe("интерактив и устойчивость", () => {
     render(<App />);
     await screen.findByRole("link", { name: "Новый городской проект" });
 
-    const toggle = screen.getByRole("button", { name: /Включить тёмную тему/ });
+    const toggle = screen.getByRole("button", { name: /Включить светлую тему/ });
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
     await user.click(toggle);
 
-    expect(document.documentElement.dataset.theme).toBe("night");
-    expect(localStorage.getItem("my-day-theme")).toBe("night");
-    const back = screen.getByRole("button", { name: /Включить светлую тему/ });
+    expect(document.documentElement.dataset.theme).toBe("dawn");
+    expect(localStorage.getItem("my-day-theme")).toBe("dawn");
+    const back = screen.getByRole("button", { name: /Включить тёмную тему/ });
     expect(back.getAttribute("aria-pressed")).toBe("true");
 
     await user.click(back);
-    expect(document.documentElement.dataset.theme).toBe("paper");
-    expect(localStorage.getItem("my-day-theme")).toBe("paper");
+    expect(document.documentElement.dataset.theme).toBe("aura");
+    expect(localStorage.getItem("my-day-theme")).toBe("aura");
   });
 
   it("полоски ритма показывают прогресс дней и переключают дату", async () => {

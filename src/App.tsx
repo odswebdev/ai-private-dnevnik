@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Moon, Sun, UserRound, X } from "lucide-react";
 import type { News, Store } from "./types";
 import { ageAndSign, formatAge } from "./lib/astrology";
-import { iso, isValidIsoDate } from "./lib/dates";
+import { formatDate, iso, isValidIsoDate } from "./lib/dates";
 import { countMatches, sortNews } from "./lib/newsRanking";
 import {
   drawTarot,
@@ -36,7 +36,9 @@ const interests = [
   "Бизнес",
 ];
 /** Спокойная палитра привычек: терракота, шалфей, охра, слива. */
-const palette = ["#a8402a", "#3d5c48", "#8a6218", "#6a4162", "#2b5b6e"];
+// Метки привычек: тёплые и холодные тона, читаемые на сливовом стекле
+// и на светлом «рассвете».
+const palette = ["#e9bf83", "#d98c72", "#a9c8d8", "#c3a2cf", "#9ec49b"];
 type RecordValue = Record<string, unknown>;
 type NewsFeedResponse = {
   status?: unknown;
@@ -760,14 +762,12 @@ export default function App() {
             type="button"
             onClick={toggleTheme}
             aria-label={
-              theme === "paper" ? "Включить тёмную тему" : "Включить светлую тему"
+              theme === "aura" ? "Включить светлую тему" : "Включить тёмную тему"
             }
-            aria-pressed={theme === "night"}
-            title={
-              theme === "paper" ? "Тёмная тема" : "Светлая тема"
-            }
+            aria-pressed={theme === "dawn"}
+            title={theme === "aura" ? "Светлая тема" : "Тёмная тема"}
           >
-            {theme === "paper" ? (
+            {theme === "aura" ? (
               <Moon size={16} aria-hidden="true" />
             ) : (
               <Sun size={16} aria-hidden="true" />
@@ -998,6 +998,11 @@ export default function App() {
                     }
                   />
                 </label>
+                {profileDraft.birthDate ? (
+                  // Браузер рисует дату в своём формате — дублируем её
+                  // по-русски, чтобы значение читалось однозначно.
+                  <p className="field-hint">{formatDate(profileDraft.birthDate)}</p>
+                ) : null}
                 {profileDraft.birthDate &&
                   (() => {
                     const meta = ageAndSign(profileDraft.birthDate);

@@ -85,10 +85,10 @@ export function CalendarCard({
       );
     }
   };
-  const monthName = new Intl.DateTimeFormat("ru-RU", {
-    month: "long",
-    year: "numeric",
-  }).format(view);
+  const monthName = new Intl.DateTimeFormat("ru-RU", { month: "long" }).format(
+    view,
+  );
+  // «декабрь» и «2026» разнесены по краям строки — как в референсе.
 
   return (
     <Card
@@ -112,6 +112,9 @@ export function CalendarCard({
           <ChevronLeft size={17} aria-hidden="true" />
         </button>
         <strong aria-live="polite">{monthName}</strong>
+        <span className="calendar-year" aria-hidden="true">
+          {view.getFullYear()}
+        </span>
         <button
           className="round-button"
           type="button"
@@ -128,7 +131,11 @@ export function CalendarCard({
           <span key={day}>{day}</span>
         ))}
       </div>
-      <div className="calendar-grid" role="group" aria-label={monthName}>
+      <div
+        className="calendar-grid"
+        role="group"
+        aria-label={`${monthName} ${view.getFullYear()}`}
+      >
         {days.map((day, index) => {
           const key = day ? iso(day) : `blank-${index}`;
           if (!day)

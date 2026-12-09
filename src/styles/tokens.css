@@ -1,34 +1,40 @@
 /* =========================================================================
-   Токены дизайн-системы «Альманах»
-   Две темы: paper (тёплая бумага) и night (чернильная ночь).
-   Все цвета интерфейса берутся отсюда — ни одного «случайного» hex в
-   компонентах, поэтому темы переключаются без правок вёрстки.
+   Дизайн-система «Aura» — по референсу: морозное стекло на градиентном фоне,
+   кремовый акцент, тонкая светлая типографика с широкими трекингами.
+   Две темы: aura (сливовая ночь) и dawn (рассвет). Все цвета — только здесь.
    ========================================================================= */
 
 :root {
   /* --- Типографика --- */
   --font-display:
-    "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia,
-    ui-serif, serif;
+    "Helvetica Neue", "Inter", "Segoe UI Variable Display", ui-sans-serif,
+    system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+    "Helvetica Neue", "Inter", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, Arial, sans-serif;
   --font-mono:
     ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
+  /* Подписи-«капсы» как в референсе — тот же гротеск с большим трекингом. */
+  --font-label: var(--font-sans);
 
-  --text-3xs: 0.625rem; /* 10px — служебные подписи */
-  --text-2xs: 0.6875rem; /* 11px */
-  --text-xs: 0.75rem; /* 12px */
-  --text-sm: 0.8125rem; /* 13px */
-  --text-base: 0.9375rem; /* 15px */
-  --text-md: 1.0625rem; /* 17px */
-  --text-lg: 1.375rem; /* 22px */
-  --text-xl: 1.75rem; /* 28px */
-  --text-hero: clamp(2.1rem, 4.4vw, 3.35rem);
+  --text-3xs: 0.625rem;
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.375rem;
+  --text-xl: 1.75rem;
+  --text-hero: clamp(2.15rem, 4.2vw, 3.1rem);
 
-  --tracking-wide: 0.14em;
-  --tracking-tight: -0.015em;
+  --tracking-wide: 0.2em;
+  --tracking-label: 0.16em;
+  --tracking-tight: -0.01em;
+
+  --weight-display: 250;
+  --weight-title: 300;
+  --weight-body: 400;
 
   /* --- Ритм и радиусы --- */
   --sp-1: 0.25rem;
@@ -42,11 +48,11 @@
   --sp-9: 3.5rem;
   --sp-10: 4.5rem;
 
-  --r-xs: 6px;
-  --r-sm: 10px;
-  --r-md: 14px;
-  --r-lg: 18px;
-  --r-xl: 24px;
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 30px;
   --r-pill: 999px;
 
   /* --- Движение --- */
@@ -60,81 +66,146 @@
   --header-h: 68px;
   --page-max: 1260px;
 
-  /* --- Палитра: светлая тема (по умолчанию) --- */
-  --paper: #f3eee3;
-  --paper-deep: #e9e2d3;
-  --surface: #fbf8f1;
-  --surface-2: #f0e9db;
-  --surface-3: #e6ddcb;
-  --ink: #1a1511;
-  --ink-2: #4b4139;
-  --ink-3: #6f6357;
-  --ink-inverse: #fbf8f1;
-  --line: rgb(26 21 17 / 14%);
-  --line-soft: rgb(26 21 17 / 8%);
-  --line-strong: rgb(26 21 17 / 28%);
-
-  --accent: #a8402a;
-  --accent-ink: #8d3521;
-  --on-accent: #fff6ec;
-  --accent-soft: rgb(168 64 42 / 10%);
-  --accent-line: rgb(168 64 42 / 34%);
-
-  --sage: #3d5c48;
-  --sage-soft: rgb(61 92 72 / 10%);
-  --ochre: #8a6218;
-  --ochre-soft: rgb(138 98 24 / 12%);
-  --plum: #6a4162;
-  --plum-soft: rgb(106 65 98 / 10%);
-  --sky: #2b5b6e;
-  --sky-soft: rgb(43 91 110 / 10%);
-
-  --shadow-1:
-    0 1px 1px rgb(26 21 17 / 4%), 0 10px 24px -20px rgb(26 21 17 / 45%);
-  --shadow-2:
-    0 2px 3px rgb(26 21 17 / 5%), 0 22px 44px -30px rgb(26 21 17 / 55%);
-  --shadow-3: 0 30px 70px -40px rgb(26 21 17 / 65%);
-  --grain-opacity: 0.35;
-
-  color-scheme: light;
+  --blur-glass: 26px;
 }
 
-/* Тёмная тема: тот же макет, другая бумага. */
-[data-theme="night"] {
-  --paper: #12100d;
-  --paper-deep: #0c0a08;
-  --surface: #1a1713;
-  --surface-2: #221e18;
-  --surface-3: #2b261e;
-  --ink: #f3ebda;
-  --ink-2: #c6b9a5;
-  --ink-3: #928777;
-  --ink-inverse: #171310;
-  --line: rgb(243 235 218 / 14%);
-  --line-soft: rgb(243 235 218 / 7%);
-  --line-strong: rgb(243 235 218 / 30%);
+/* ---------- Тема по умолчанию: сливовая ночь ---------- */
 
-  --accent: #e08a5f;
-  --accent-ink: #f0a077;
-  --on-accent: #1a120c;
-  --accent-soft: rgb(224 138 95 / 14%);
-  --accent-line: rgb(224 138 95 / 40%);
+:root,
+[data-theme="aura"] {
+  --base: #4c1f33;
+  --base-deep: #34132a;
+  --surface: rgb(255 255 255 / 7.5%);
+  --surface-2: rgb(255 255 255 / 10%);
+  --surface-3: rgb(255 255 255 / 15%);
+  --ink: #fdf4ef;
+  --ink-2: rgb(253 244 239 / 82%);
+  /* 72 %, а не 64 %: на тёплом оранжевом свечении мелкий вторичный текст
+     иначе падал до 4.0:1 — ниже AA для текста 11–13 px. */
+  --ink-3: rgb(253 244 239 / 72%);
+  --ink-inverse: #40182c;
+  --line: rgb(255 255 255 / 16%);
+  --line-soft: rgb(255 255 255 / 9%);
+  --line-strong: rgb(255 255 255 / 30%);
 
-  --sage: #93b79b;
-  --sage-soft: rgb(147 183 155 / 12%);
-  --ochre: #d7ad5f;
-  --ochre-soft: rgb(215 173 95 / 14%);
-  --plum: #bb9ac9;
-  --plum-soft: rgb(187 154 201 / 14%);
-  --sky: #86b6c6;
-  --sky-soft: rgb(134 182 198 / 14%);
+  --accent: #eec48c;
+  --accent-ink: #f4d6a6;
+  --on-accent: #46202f;
+  --accent-soft: rgb(238 196 140 / 16%);
+  --accent-line: rgb(238 196 140 / 45%);
 
-  --shadow-1: 0 1px 1px rgb(0 0 0 / 30%), 0 14px 30px -24px rgb(0 0 0 / 90%);
-  --shadow-2: 0 2px 4px rgb(0 0 0 / 32%), 0 26px 50px -34px rgb(0 0 0 / 95%);
-  --shadow-3: 0 34px 80px -44px rgb(0 0 0 / 90%);
-  --grain-opacity: 0.22;
+  --sage: #b6d1b8;
+  --sage-soft: rgb(182 209 184 / 16%);
+  --ochre: #eec48c;
+  --ochre-soft: rgb(238 196 140 / 16%);
+  --plum: #d3b0d8;
+  --plum-soft: rgb(211 176 216 / 16%);
+  --sky: #a9c8d8;
+  --sky-soft: rgb(169 200 216 / 16%);
+
+  /* Стекло: сливовая подложка + матовость. Подложка обязательна — иначе
+     на тёплом оранжевом свечении стекло светлело и текст терял контраст. */
+  --glass: linear-gradient(
+    158deg,
+    rgb(126 62 86 / 72%),
+    rgb(74 33 51 / 64%) 52%,
+    rgb(104 50 71 / 68%)
+  );
+  --glass-soft: linear-gradient(
+    158deg,
+    rgb(126 62 86 / 56%),
+    rgb(74 33 51 / 48%)
+  );
+  --glass-border: rgb(255 255 255 / 17%);
+  --glass-highlight: rgb(255 255 255 / 24%);
+  --glass-shadow:
+    0 34px 70px -34px rgb(26 4 16 / 62%), inset 0 1px 0 var(--glass-highlight);
+
+  /* Фон-меш */
+  --aura-bg: radial-gradient(
+      52% 40% at 88% 96%,
+      rgb(206 124 68 / 62%),
+      transparent 68%
+    ),
+    radial-gradient(40% 34% at 108% 46%, rgb(214 138 92 / 34%), transparent 70%),
+    radial-gradient(46% 38% at 6% 2%, rgb(158 68 92 / 58%), transparent 72%),
+    radial-gradient(34% 28% at 96% 18%, rgb(240 208 176 / 16%), transparent 70%),
+    radial-gradient(44% 38% at 2% 88%, rgb(238 200 160 / 12%), transparent 72%),
+    radial-gradient(30% 24% at 56% 44%, rgb(120 48 76 / 52%), transparent 70%),
+    linear-gradient(158deg, #5d2438 0%, #4a1d31 46%, #56243b 100%);
+
+  --shadow-1:
+    0 18px 40px -32px rgb(24 4 16 / 70%), inset 0 1px 0 rgb(255 255 255 / 18%);
+  --shadow-2: 0 30px 64px -36px rgb(24 4 16 / 78%), inset 0 1px 0 rgb(255 255 255 / 22%);
+  --shadow-3: 0 44px 90px -44px rgb(20 3 14 / 82%);
 
   color-scheme: dark;
+}
+
+/* ---------- Рассвет: та же система в светлом ключе ---------- */
+
+[data-theme="dawn"] {
+  --base: #f7e8da;
+  --base-deep: #efdac8;
+  --surface: rgb(255 255 255 / 52%);
+  --surface-2: rgb(255 255 255 / 68%);
+  --surface-3: rgb(255 255 255 / 84%);
+  --ink: #3b2030;
+  --ink-2: rgb(59 32 48 / 84%);
+  /* 68 % — чтобы вторичный текст держал AA на светлом стекле (было 4.2:1). */
+  --ink-3: rgb(59 32 48 / 68%);
+  --ink-inverse: #fdf4ef;
+  --line: rgb(59 32 48 / 14%);
+  --line-soft: rgb(59 32 48 / 8%);
+  --line-strong: rgb(59 32 48 / 28%);
+
+  --accent: #5e2638;
+  --accent-ink: #4a1d2d;
+  --on-accent: #fdf1e6;
+  --accent-soft: rgb(94 38 56 / 10%);
+  --accent-line: rgb(94 38 56 / 32%);
+
+  --sage: #4b6b52;
+  --sage-soft: rgb(75 107 82 / 12%);
+  --ochre: #8a5a1e;
+  --ochre-soft: rgb(138 90 30 / 12%);
+  --plum: #7a4a6b;
+  --plum-soft: rgb(122 74 107 / 12%);
+  --sky: #2f5d6e;
+  --sky-soft: rgb(47 93 110 / 12%);
+
+  --glass: linear-gradient(
+    158deg,
+    rgb(255 255 255 / 66%),
+    rgb(255 255 255 / 42%) 55%,
+    rgb(255 255 255 / 56%)
+  );
+  --glass-soft: linear-gradient(
+    158deg,
+    rgb(255 255 255 / 52%),
+    rgb(255 255 255 / 30%)
+  );
+  --glass-border: rgb(255 255 255 / 78%);
+  --glass-highlight: rgb(255 255 255 / 90%);
+  --glass-shadow:
+    0 30px 60px -36px rgb(120 62 48 / 38%), inset 0 1px 0 var(--glass-highlight);
+
+  --aura-bg: radial-gradient(
+      56% 44% at 82% 88%,
+      rgb(242 172 120 / 58%),
+      transparent 70%
+    ),
+    radial-gradient(48% 40% at 8% 6%, rgb(233 176 168 / 62%), transparent 72%),
+    radial-gradient(34% 28% at 92% 24%, rgb(255 255 255 / 70%), transparent 70%),
+    radial-gradient(42% 36% at 4% 86%, rgb(255 236 214 / 60%), transparent 72%),
+    linear-gradient(158deg, #faeee2 0%, #f3ddcb 48%, #f7e5d3 100%);
+
+  --shadow-1:
+    0 18px 40px -32px rgb(120 62 48 / 34%), inset 0 1px 0 rgb(255 255 255 / 80%);
+  --shadow-2: 0 30px 60px -36px rgb(120 62 48 / 40%), inset 0 1px 0 rgb(255 255 255 / 86%);
+  --shadow-3: 0 44px 90px -42px rgb(110 54 42 / 46%);
+
+  color-scheme: light;
 }
 
 /* =========================================================================
@@ -161,45 +232,20 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: var(--paper);
-  background-image:
-    radial-gradient(
-      1200px 600px at 12% -8%,
-      color-mix(in srgb, var(--accent) 9%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      900px 520px at 92% 0%,
-      color-mix(in srgb, var(--sage) 8%, transparent),
-      transparent 65%
-    );
+  background-color: var(--base);
+  background-image: var(--aura-bg);
   background-attachment: fixed;
+  background-size: cover;
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: var(--text-base);
+  font-weight: var(--weight-body);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   transition:
-    background-color var(--dur-3) var(--ease-out),
+    background-color var(--dur-4) var(--ease-out),
     color var(--dur-3) var(--ease-out);
-}
-
-/* Мягкая «бумажная» фактура: тонкий шум поверх фона. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: var(--grain-opacity);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
-  mix-blend-mode: multiply;
-}
-
-[data-theme="night"] body::before {
-  mix-blend-mode: screen;
-  opacity: calc(var(--grain-opacity) * 0.6);
 }
 
 h1,
@@ -208,9 +254,9 @@ h3,
 h4 {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: var(--weight-display);
   letter-spacing: var(--tracking-tight);
-  line-height: 1.1;
+  line-height: 1.08;
 }
 
 p {
@@ -254,7 +300,7 @@ svg {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  background: var(--accent-soft);
   color: var(--ink);
 }
 
@@ -274,7 +320,7 @@ svg {
   border-radius: var(--r-pill);
   background: var(--ink);
   color: var(--ink-inverse);
-  font-family: var(--font-mono);
+  font-family: var(--font-label);
   font-size: var(--text-xs);
   transform: translate(-50%, -160%);
   transition: transform var(--dur-2) var(--ease-out);
@@ -303,16 +349,16 @@ kbd {
   min-width: 20px;
   padding: 1px 6px;
   border: 1px solid var(--line);
-  border-bottom-width: 2px;
   border-radius: var(--r-xs);
   background: var(--surface-2);
   color: var(--ink-2);
-  font-family: var(--font-mono);
+  font-family: var(--font-label);
   font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
   line-height: 1.6;
 }
 
-/* Скроллбары в тон бумаге */
+/* Скроллбары в тон стеклу */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
