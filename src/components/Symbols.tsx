@@ -406,35 +406,53 @@ const pipLayout: Record<number, [number, number][]> = {
 /** Кубик в лёгкой изометрии: грань с точками показывает выпавшее число. */
 export function DieFace({ value }: { value?: number }) {
   const pips = value ? pipLayout[value] ?? [] : [];
+  const empty = !value;
   return (
     <svg
-      className={`die-face${value ? "" : " die-face--empty"}`}
+      className={`die-face${empty ? " die-face--empty" : ""}`}
       viewBox="0 0 40 40"
       aria-hidden="true"
       focusable="false"
     >
-      {/* верхняя и боковая грани — намёк на объём */}
-      <path d="M6 12 20 4l14 8-14 8Z" fill="currentColor" opacity="0.62" />
-      <path d="M34 12v16l-14 8v-16Z" fill="currentColor" opacity="0.42" />
-      <rect
-        x="6"
-        y="12"
-        width="28"
-        height="24"
-        rx="4.5"
-        fill="currentColor"
-        stroke="currentColor"
-        strokeWidth="1.2"
-      />
-      {pips.map(([x, y], index) => (
-        <circle
-          key={`${x}-${y}-${index}`}
-          cx={x}
-          cy={y}
-          r="2.5"
-          fill="var(--die-pip, #2a1020)"
-        />
-      ))}
+      {/* До первого броска — контур кубика: понятно, что его можно нажать,
+          но выдуманного числа нет. */}
+      {empty ? (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.3"
+          strokeDasharray="3 3"
+          strokeLinejoin="round"
+        >
+          <path d="M6 12 20 4l14 8-14 8Z" />
+          <path d="M6 12v16l14 8 14-8V12" />
+          <path d="M20 20v16" />
+        </g>
+      ) : (
+        <>
+          <path d="M6 12 20 4l14 8-14 8Z" fill="currentColor" opacity="0.62" />
+          <path d="M34 12v16l-14 8V20Z" fill="currentColor" opacity="0.42" />
+          <rect
+            x="6"
+            y="12"
+            width="28"
+            height="24"
+            rx="4.5"
+            fill="currentColor"
+            stroke="currentColor"
+            strokeWidth="1.2"
+          />
+          {pips.map(([x, y], index) => (
+            <circle
+              key={`${x}-${y}-${index}`}
+              cx={x}
+              cy={y}
+              r="2.5"
+              fill="var(--die-pip, #2a1020)"
+            />
+          ))}
+        </>
+      )}
     </svg>
   );
 }

@@ -1665,20 +1665,18 @@ main {
   height: 62px;
   padding: 6px;
   margin-top: auto;
-  border: 1px solid var(--line-strong);
+  /* Рамки нет: на кнопке сразу кубик, плитка вокруг не рисуется. */
+  border: 0;
   border-radius: var(--r-md);
-  background: var(--surface);
+  background: transparent;
   color: var(--ink);
-  box-shadow: var(--shadow-1);
   transition:
     transform var(--dur-2) var(--ease-spring),
-    border-color var(--dur-2) var(--ease-out),
-    box-shadow var(--dur-2) var(--ease-out);
+    filter var(--dur-2) var(--ease-out);
 }
 
 .dice-button:hover {
-  border-color: var(--accent-line);
-  box-shadow: var(--shadow-2);
+  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 28%));
   transform: translateY(-2px) rotate(-3deg);
 }
 
@@ -1696,9 +1694,9 @@ main {
   animation: dice-roll var(--dur-4) var(--ease-spring) both;
 }
 
-/* До первого броска грань пустая и приглушённая — «ещё не бросали». */
+/* До первого броска — только контур: «ещё не бросали». */
 .die-face--empty {
-  opacity: 0.55;
+  opacity: 0.7;
 }
 
 @media (pointer: coarse) {
