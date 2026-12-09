@@ -97,6 +97,83 @@ describe("dashboard scenarios", () => {
     expect(like.getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("expands a news lead to the whole RSS summary and closes it with Escape", async () => {
+    const user = userEvent.setup();
+    // Лид длиннее 150 знаков: в свёрнутом виде конец скрыт.
+    const longLead = `${"Подробности события. ".repeat(10)}Финал лида.`;
+    mockFeed([{ ...validItem, description: `<p>${longLead}</p>` }]);
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+
+    const toggle = screen.getByRole("button", { name: /Подробнее/i });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText(/Финал лида/)).toBeNull();
+
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText(/Финал лида/)).toBeTruthy();
+    // В раскрытом блоке — разбор счёта и ссылка на сайт.
+    expect(screen.getByText("Счёт")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Открыть на сайте/i })).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText(/Финал лида/)).toBeNull();
+  });
+
+  it("exports the store as a JSON file from the profile dialog", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        profile: { name: "Аня", birthDate: "1995-07-25" },
+        habits: [{ id: "h1", title: "Прогулка", color: "#e9bf83", createdAt: "2026-12-01" }],
+      }),
+    );
+    const createObjectURL = vi.fn((_blob: Blob) => "blob:my-day");
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", {
+      value: createObjectURL,
+      configurable: true,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: revokeObjectURL,
+      configurable: true,
+    });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
+
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    await user.click(screen.getByRole("button", { name: /Открыть профиль/i }));
+    await user.click(
+      await screen.findByRole("button", { name: /Экспорт в JSON/i }),
+    );
+
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    const file = createObjectURL.mock.calls[0][0];
+    // jsdom-овский Blob не умеет text(), поэтому читаем через FileReader.
+    const raw = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(file);
+    });
+    const payload = JSON.parse(raw);
+    expect(payload.app).toBe("my-day-dashboard");
+    expect(payload.store.profile.name).toBe("Аня");
+    expect(payload.store.habits).toHaveLength(1);
+    expect(typeof payload.exportedAt).toBe("string");
+    // Файл именно скачивается, а не открывается в той же вкладке.
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toContain("JSON");
+
+    click.mockRestore();
+    delete (URL as unknown as Record<string, unknown>).createObjectURL;
+    delete (URL as unknown as Record<string, unknown>).revokeObjectURL;
+  });
+
   it("passes axe structure checks for the dashboard and profile dialog", async () => {
     const user = userEvent.setup();
     render(<App />);

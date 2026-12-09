@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Command, Moon, Plus, Sun, UserRound, X } from "lucide-react";
+import {
+  Check,
+  Command,
+  Download,
+  Moon,
+  Plus,
+  Sun,
+  UserRound,
+  X,
+} from "lucide-react";
 import type { News, Store } from "./types";
 import { ageAndSign, formatAge } from "./lib/astrology";
 import { AvatarError, fileToAvatar, isAvatarData } from "./lib/image";
@@ -642,6 +651,36 @@ export default function App() {
     if (!keepUndo) setUndoDelete(null);
   };
 
+  /**
+   * Выгрузка стора в JSON-файл: резервная копия и перенос между устройствами
+   * без сервера и аккаунта. Данные никуда не уходят — файл собирается в
+   * браузере и сразу скачивается.
+   */
+  const exportStore = () => {
+    if (typeof URL.createObjectURL !== "function") {
+      notify("Браузер не разрешил сохранить файл");
+      return;
+    }
+    const payload = {
+      app: "my-day-dashboard",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      store,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `my-day-${iso(new Date())}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify("Данные выгружены в JSON");
+  };
+
   /** Общая часть двух способов добавления: из строки в плитке и из окна. */
   const createHabit = (rawTitle: string, color: string) => {
     const title = rawTitle.trim().slice(0, 80);
@@ -1187,6 +1226,7 @@ export default function App() {
             >
               <X size={18} />
             </button>
+            <div className="modal-body">
             <p className="eyebrow">
               {modal === "habit" ? "ПРИВЫЧКИ" : "НАСТРОЙКИ"}
             </p>
@@ -1297,6 +1337,20 @@ export default function App() {
                       </div>
                     );
                   })()}
+                <div className="profile-export">
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={exportStore}
+                  >
+                    <Download size={15} aria-hidden="true" />
+                    Экспорт в JSON
+                  </button>
+                  <p className="profile-export-hint">
+                    Резервная копия: привычки, отметки, Таро и броски. Файл
+                    собирается в браузере и никуда не отправляется.
+                  </p>
+                </div>
               </>
             )}
             {modal === "habit" ? (
@@ -1388,6 +1442,7 @@ export default function App() {
             ) : null}
               </>
             )}
+            </div>
             <div className="modal-footer">
               <button
                 className="secondary-button"

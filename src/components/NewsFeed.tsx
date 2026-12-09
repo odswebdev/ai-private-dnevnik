@@ -1,4 +1,5 @@
 import {
+  ChevronDown,
   ExternalLink,
   Newspaper,
   RefreshCw,
@@ -11,6 +12,7 @@ import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { NewsSkeleton } from "./NewsSkeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { rankNews } from "../lib/newsRanking";
 import type { Feedback, News, Profile } from "../types";
 
@@ -58,6 +60,17 @@ export function NewsFeed({
   onInterests,
 }: Props) {
   const [limit, setLimit] = useState(PAGE_SIZE);
+  // id раскрытой новости: лид показан целиком, под ним — разбор счёта.
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // Превью лида по наведению: только там, где есть настоящий курсор.
+  const [preview, setPreview] = useState<{
+    id: string;
+    left: number;
+    top: number;
+    width: number;
+    above: boolean;
+  } | null>(null);
+  const previewTimer = useRef<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   // Новый ответ ленты (обновление) снова начинаем с первой порции.
@@ -86,6 +99,76 @@ export function NewsFeed({
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [hasMore, news.length, limit]);
+
+  /** Только устройства с настоящим курсором: на тач-экранах наведения нет. */
+  const canHover = () =>
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  const hidePreview = () => {
+    if (previewTimer.current !== null) {
+      window.clearTimeout(previewTimer.current);
+      previewTimer.current = null;
+    }
+    setPreview(null);
+  };
+
+  const showPreview = (article: News, element: HTMLElement) => {
+    // Раскрытая новость и так показывает лид целиком — превью не нужно.
+    if (expandedId === article.id || !canHover()) return;
+    if (article.description.length <= 150) return;
+    if (previewTimer.current !== null) window.clearTimeout(previewTimer.current);
+    previewTimer.current = window.setTimeout(() => {
+      const rect = element.getBoundingClientRect();
+      const width = Math.min(360, Math.max(240, rect.width - 20));
+      const left = Math.max(8, Math.min(rect.left + 6, window.innerWidth - width - 8));
+      // Над новостью, если есть место, иначе под ней.
+      const above = rect.top > 280;
+      setPreview({
+        id: article.id,
+        left,
+        top: above ? rect.top - 10 : rect.bottom + 10,
+        width,
+        above,
+      });
+    }, 420);
+  };
+
+  // Esc закрывает и раскрытую новость, и превью — как обычная подсказка.
+  useEffect(() => {
+    if (!expandedId && !preview) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setExpandedId(null);
+      hidePreview();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [expandedId, preview]);
+
+  // Превью привязано к месту новости на экране: при прокрутке его надо убрать.
+  useEffect(() => {
+    if (!preview) return;
+    const onScroll = () => hidePreview();
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [preview]);
+
+  useEffect(
+    () => () => {
+      if (previewTimer.current !== null) window.clearTimeout(previewTimer.current);
+    },
+    [],
+  );
+
+  const previewArticle = preview
+    ? news.find((article) => article.id === preview.id)
+    : undefined;
 
   const { visible, matchedCount } = useMemo(
     () => ({
@@ -153,7 +236,8 @@ export function NewsFeed({
       {state === "ready" && (
         <p className="ranking-legend">
           Порядок: совпадение с интересом +6, свежесть до +3, «интересно» +4,
-          «не интересно» −6. Наведите на новость, чтобы увидеть её счёт.
+          «не интересно» −6. «Подробнее» показывает счёт материала и ссылку на
+          сайт, при наведении видно начало лида.
         </p>
       )}
       {state === "loading" && <NewsSkeleton />}
@@ -181,8 +265,11 @@ export function NewsFeed({
           role="region"
           tabIndex={0}
         >
-          {visible.map((article) => {
+          {visible.map((article, index) => {
             const ranking = rankNews(article, profile, feedback);
+            const expanded = expandedId === article.id;
+            const detailsId = `news-details-${index}`;
+            const truncated = article.description.length > 150;
             const reasons = [
               ranking.matchedInterest && `Интерес: ${ranking.matchedInterest}`,
               ranking.hours <= 24 && "Свежее: менее суток",
@@ -194,9 +281,10 @@ export function NewsFeed({
             ].filter(Boolean);
             return (
               <article
-                className={`news-item${ranking.matchedInterest ? " news-item--matched" : ""}`}
+                className={`news-item${ranking.matchedInterest ? " news-item--matched" : ""}${expanded ? " news-item--open" : ""}`}
                 key={article.id}
-                title={`Релевантность ${ranking.score.toFixed(1)}: интерес ${ranking.matchedInterest ? "+6" : "0"}, свежесть +${ranking.freshness.toFixed(1)}, реакции ${ranking.reaction > 0 ? "+4" : ranking.reaction < 0 ? "−6" : "0"}`}
+                onPointerEnter={(event) => showPreview(article, event.currentTarget)}
+                onPointerLeave={hidePreview}
               >
                 <div className="news-content">
                   <div className="news-title-line">
@@ -216,9 +304,10 @@ export function NewsFeed({
                     )}
                   </div>
                   {article.description && (
-                    <p>
-                      {article.description.slice(0, 150)}
-                      {article.description.length > 150 ? "…" : ""}
+                    <p className="news-lead">
+                      {expanded || !truncated
+                        ? article.description
+                        : `${article.description.slice(0, 150)}…`}
                     </p>
                   )}
                   <div className="news-source">
@@ -231,6 +320,65 @@ export function NewsFeed({
                       <span className="reason">{reasons.join(" · ")}</span>
                     )}
                   </div>
+                  {/* Разбор счёта и ссылка на сайт: в RSS нет текста статьи,
+                      поэтому «подробнее» — это лид целиком плюс объяснение,
+                      почему материал оказался на этом месте. */}
+                  <div className="news-details" id={detailsId} hidden={!expanded}>
+                    <dl className="news-score">
+                      <div>
+                        <dt>Счёт</dt>
+                        <dd>{ranking.score.toFixed(1)}</dd>
+                      </div>
+                      <div>
+                        <dt>Интерес</dt>
+                        <dd>
+                          {ranking.matchedInterest
+                            ? `${ranking.matchedInterest} +6`
+                            : "не совпал"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Свежесть</dt>
+                        <dd>+{ranking.freshness.toFixed(1)}</dd>
+                      </div>
+                      <div>
+                        <dt>Отметка</dt>
+                        <dd>
+                          {ranking.reaction > 0
+                            ? "+4"
+                            : ranking.reaction < 0
+                              ? "−6"
+                              : "нет"}
+                        </dd>
+                      </div>
+                    </dl>
+                    {article.url && (
+                      <a
+                        className="news-open"
+                        href={article.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Открыть на сайте
+                        <ExternalLink size={13} aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
+                  <button
+                    className="news-toggle"
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={detailsId}
+                    onClick={() => {
+                      // Превью висит по наведению и перекрыло бы раскрытый
+                      // текст — при раскрытии убираем его сразу.
+                      hidePreview();
+                      setExpandedId(expanded ? null : article.id);
+                    }}
+                  >
+                    <span>{expanded ? "Свернуть" : "Подробнее"}</span>
+                    <ChevronDown size={14} aria-hidden="true" />
+                  </button>
                 </div>
                 <div
                   className="feedback"
@@ -276,6 +424,24 @@ export function NewsFeed({
           {news.length}
         </button>
       )}
+      {preview &&
+        previewArticle &&
+        createPortal(
+          <div
+            className={`news-preview${preview.above ? " news-preview--above" : ""}`}
+            style={{ left: preview.left, top: preview.top, width: preview.width }}
+            aria-hidden="true"
+          >
+            <p className="news-preview-lead">
+              {previewArticle.description.slice(0, 420)}
+              {previewArticle.description.length > 420 ? "…" : ""}
+            </p>
+            <span className="news-preview-meta">
+              {previewArticle.source} · {formatPublishedDate(previewArticle.publishedAt)}
+            </span>
+          </div>,
+          document.body,
+        )}
     </Card>
   );
 }
