@@ -762,6 +762,10 @@ export default function App() {
     });
   };
 
+  const profileFilled = Boolean(
+    store.profile.name || store.profile.birthDate,
+  );
+
   const openProfile = () => {
     setProfileDraft(store.profile);
     setModal("profile");
@@ -895,28 +899,32 @@ export default function App() {
               <Sun size={16} aria-hidden="true" />
             )}
           </button>
-          <button
-            className="profile-action"
-            onClick={openProfile}
-            aria-label={
-              store.profile.name
-                ? `${store.profile.name}: открыть профиль`
-                : "Открыть профиль"
-            }
-          >
-            {/* Инициал рисуем через CSS: текстовый узел «А» спорил бы
-                с подписью кнопки (WCAG 2.5.3). */}
-            {store.profile.name ? (
-              <span
-                className="profile-action-initial"
-                aria-hidden="true"
-                data-initial={store.profile.name.trim()[0]?.toUpperCase()}
-              />
-            ) : (
-              <UserRound size={16} />
-            )}
-            <span>Профиль</span>
-          </button>
+          {/* Пока профиль пуст, единственный призыв — карточка на главной;
+              кнопка в шапке появляется, когда есть что открывать. */}
+          {profileFilled && (
+            <button
+              className="profile-action"
+              onClick={openProfile}
+              aria-label={
+                store.profile.name
+                  ? `${store.profile.name}: открыть профиль`
+                  : "Открыть профиль"
+              }
+            >
+              {/* Инициал рисуем через CSS: текстовый узел «А» спорил бы
+                  с подписью кнопки (WCAG 2.5.3). */}
+              {store.profile.name ? (
+                <span
+                  className="profile-action-initial"
+                  aria-hidden="true"
+                  data-initial={store.profile.name.trim()[0]?.toUpperCase()}
+                />
+              ) : (
+                <UserRound size={16} />
+              )}
+              <span>Профиль</span>
+            </button>
+          )}
         </div>
       </header>
       <main id="top" onPointerMove={handlePointerMove}>

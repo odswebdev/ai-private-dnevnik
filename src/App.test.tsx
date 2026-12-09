@@ -119,7 +119,7 @@ describe("dashboard scenarios", () => {
         ),
       ).toEqual([]);
 
-      await user.click(screen.getByRole("button", { name: /Открыть профиль/i }));
+      await user.click(screen.getByRole("button", { name: /Добавить профиль/ }));
       const dialogResults = await axe.run(document.body, options);
       expect(
         dialogResults.violations.map(
@@ -193,7 +193,7 @@ describe("dashboard scenarios", () => {
   it("saves the profile and closes the dialog with Escape", async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole("button", { name: /Открыть профиль/i }));
+    await user.click(screen.getByRole("button", { name: /Добавить профиль/ }));
     const dialog = screen.getByRole("dialog");
     const closeButton = within(dialog).getByRole("button", {
       name: "Закрыть окно",
@@ -216,7 +216,7 @@ describe("dashboard scenarios", () => {
     ).toBe("false");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
-    await user.click(screen.getByRole("button", { name: /Открыть профиль/i }));
+    await user.click(screen.getByRole("button", { name: /Добавить профиль/ }));
     await user.clear(within(screen.getByRole("dialog")).getByLabelText("Имя"));
     await user.type(
       within(screen.getByRole("dialog")).getByLabelText("Имя"),
@@ -307,7 +307,7 @@ describe("dashboard scenarios", () => {
       screen.getByRole("button", { name: /Добавить профиль/ }).textContent,
     ).toContain("Добавить профиль");
 
-    await user.click(screen.getByRole("button", { name: /Открыть профиль/i }));
+    await user.click(screen.getByRole("button", { name: /Добавить профиль/ }));
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText("Имя"), "Аня");
     fireEvent.change(within(dialog).getByLabelText("Дата рождения"), {
@@ -323,6 +323,28 @@ describe("dashboard scenarios", () => {
     expect(pill.textContent).toContain("31 год");
     expect(pill.textContent).toContain("Лев");
     expect(pill.textContent).toContain("2 интереса");
+  });
+
+  it("keeps a single first-run call to action and adds the header button afterwards", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+
+    // Пока профиль пуст, вход в окно один — карточка на главной.
+    expect(screen.queryByRole("button", { name: /Открыть профиль/i })).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: /Добавить профиль/ }),
+    ).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: /Добавить профиль/ }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Имя"), "Аня");
+    await user.click(within(dialog).getByRole("button", { name: "Сохранить" }));
+
+    // Профиль заполнен — в шапке появляется постоянный вход.
+    expect(
+      await screen.findByRole("button", { name: /Аня: открыть профиль/i }),
+    ).toBeTruthy();
   });
 
   it("reveals entertainment only after a click and personalises the horoscope", async () => {
