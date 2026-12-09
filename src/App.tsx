@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Moon, Sun, UserRound, X } from "lucide-react";
+import { Check, Command, Moon, Sun, UserRound, X } from "lucide-react";
 import type { News, Store } from "./types";
 import { ageAndSign, formatAge } from "./lib/astrology";
 import { formatDate, iso, isValidIsoDate } from "./lib/dates";
@@ -22,9 +22,23 @@ import {
   useScrolled,
   useTheme,
 } from "./hooks/useUi";
+import { useCountUp } from "./hooks/useCountUp";
+import { CommandPalette } from "./components/CommandPalette";
 import { streak as habitStreak } from "./lib/habits";
 
 const KEY = "my-day-dashboard-v1";
+// Выбранный день живёт отдельным ключом: это не данные, а положение курсора.
+const DAY_KEY = "my-day-selected-day";
+
+function readSelectedDay(today: string): string {
+  try {
+    const saved = localStorage.getItem(DAY_KEY);
+    if (saved && isValidIsoDate(saved) && saved <= today) return saved;
+  } catch {
+    // приватный режим — просто открываем сегодня
+  }
+  return today;
+}
 const interests = [
   "Технологии",
   "Культура",
@@ -303,7 +317,7 @@ function mapNewsItem(
 export default function App() {
   const [store, setStore] = useStore();
   const today = iso(new Date());
-  const [selected, setSelected] = useState(today);
+  const [selected, setSelected] = useState(() => readSelectedDay(today));
   const [view, setView] = useState(() => new Date(`${today}T12:00:00`));
   const [news, setNews] = useState<News[]>([]);
   const [newsState, setNewsState] = useState<
@@ -312,6 +326,7 @@ export default function App() {
   const [newsReload, setNewsReload] = useState(0);
   const [habitDraft, setHabitDraft] = useState("");
   const [modal, setModal] = useState<"profile" | "interests" | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [profileDraft, setProfileDraft] = useState(store.profile);
   const [notice, setNotice] = useState("");
   // Последнее удаление: даём шанс передумать прямо из тоста.
@@ -326,6 +341,14 @@ export default function App() {
   const habitInputRef = useRef<HTMLInputElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(DAY_KEY, selected);
+    } catch {
+      // хранилище недоступно — день живёт до перезагрузки
+    }
+  }, [selected]);
+
   const dayLogs = store.logs[selected] || {};
   const completedHabits = store.habits.filter(
     (habit) => dayLogs[habit.id],
@@ -333,6 +356,9 @@ export default function App() {
   const habitProgress = store.habits.length
     ? Math.round((completedHabits / store.habits.length) * 100)
     : 0;
+  // Числа в сводке «докручиваются» до нового значения — без прыжка на месте.
+  const shownCompleted = useCountUp(completedHabits);
+  const shownProgress = useCountUp(habitProgress);
   const selectedLabel = new Intl.DateTimeFormat("ru-RU", {
     weekday: "short",
     day: "numeric",
@@ -388,6 +414,18 @@ export default function App() {
     }
     if (!complete) previousComplete.current = false;
   }, [completedHabits, store.habits.length, selected]);
+
+  // Палитра команд: Ctrl/⌘ + K.
+  useEffect(() => {
+    const onPaletteKey = (event: globalThis.KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onPaletteKey);
+    return () => window.removeEventListener("keydown", onPaletteKey);
+  }, []);
 
   // Горячие клавиши: n — новая привычка, t — вернуться к сегодня.
   useEffect(() => {
@@ -708,10 +746,81 @@ export default function App() {
     notify("Профиль обновлён, подборка пересчитывается");
   };
 
+  const goToToday = () => {
+    setSelected(today);
+    setView(new Date(`${today}T12:00:00`));
+    document.getElementById("calendar")?.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  };
+
+  const goToSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  };
+
   const openProfile = () => {
     setProfileDraft(store.profile);
     setModal("profile");
   };
+
+  // Быстрые команды палитры: те же действия, что разбросаны по интерфейсу.
+  const commands = useMemo(
+    () => [
+      {
+        id: "habit",
+        label: "Новая привычка",
+        hint: "n",
+        run: () => {
+          goToSection("habits");
+          window.setTimeout(() => habitInputRef.current?.focus(), 350);
+        },
+      },
+      { id: "today", label: "К сегодняшнему дню", hint: "t", run: goToToday },
+      {
+        id: "theme",
+        label: theme === "aura" ? "Светлая тема «Dawn»" : "Тёмная тема «Aura»",
+        hint: "d",
+        run: toggleTheme,
+      },
+      { id: "profile", label: "Открыть профиль", run: openProfile },
+      {
+        id: "interests",
+        label: "Настроить интересы",
+        run: () => {
+          setProfileDraft(store.profile);
+          setModal("interests");
+        },
+      },
+      {
+        id: "refresh",
+        label: "Обновить новости",
+        run: () => setNewsReload((value) => value + 1),
+      },
+      ...(Object.keys(store.feedback).length
+        ? [
+            {
+              id: "reset-feed",
+              label: "Сбросить адаптацию ленты",
+              run: () => {
+                update({ feedback: {} });
+                notify("Адаптация ленты сброшена");
+              },
+            },
+          ]
+        : []),
+      { id: "go-calendar", label: "К календарю", run: () => goToSection("calendar") },
+      { id: "go-habits", label: "К привычкам", run: () => goToSection("habits") },
+      { id: "go-news", label: "К новостям", run: () => goToSection("news") },
+      { id: "go-pause", label: "К «Лёгкой паузе»", run: () => goToSection("rituals") },
+    ],
+    // commands зависят от темы и реакций — пересобираем только при их смене
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [theme, store.feedback, store.profile],
+  );
 
   const setFeedback = (id: string, value: "like" | "dislike") => {
     const feedback = { ...store.feedback };
@@ -762,6 +871,15 @@ export default function App() {
             }).format(new Date())}
           </span>
           <button
+            className="icon-button palette-trigger"
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Быстрые команды"
+            title="Быстрые команды — Ctrl или ⌘ + K"
+          >
+            <Command size={16} aria-hidden="true" />
+          </button>
+          <button
             className="icon-button"
             type="button"
             onClick={toggleTheme}
@@ -780,12 +898,20 @@ export default function App() {
           <button
             className="profile-action"
             onClick={openProfile}
-            aria-label="Открыть профиль"
+            aria-label={
+              store.profile.name
+                ? `${store.profile.name}: открыть профиль`
+                : "Открыть профиль"
+            }
           >
+            {/* Инициал рисуем через CSS: текстовый узел «А» спорил бы
+                с подписью кнопки (WCAG 2.5.3). */}
             {store.profile.name ? (
-              <span className="profile-action-initial" aria-hidden="true">
-                {store.profile.name.trim()[0]?.toUpperCase()}
-              </span>
+              <span
+                className="profile-action-initial"
+                aria-hidden="true"
+                data-initial={store.profile.name.trim()[0]?.toUpperCase()}
+              />
             ) : (
               <UserRound size={16} />
             )}
@@ -821,7 +947,7 @@ export default function App() {
               </div>
               <div className="overview-count">
                 <strong>
-                  {completedHabits}
+                  {shownCompleted}
                   <span>/{store.habits.length}</span>
                 </strong>
                 <small>привычек</small>
@@ -849,7 +975,7 @@ export default function App() {
                   серия · {currentStreak} дн.
                 </span>
               ) : (
-                store.habits.length > 0 && <span>{habitProgress}%</span>
+                store.habits.length > 0 && <span>{shownProgress}%</span>
               )}
             </div>
           </aside>
@@ -936,6 +1062,9 @@ export default function App() {
           <span>
             <kbd>d</kbd> тема
           </span>
+          <span>
+            <kbd>⌘K</kbd> команды
+          </span>
           <span>© {new Date().getFullYear()} личный кабинет</span>
         </div>
       </footer>
@@ -951,6 +1080,11 @@ export default function App() {
           )}
         </div>
       )}
+      <CommandPalette
+        open={paletteOpen}
+        commands={commands}
+        onClose={() => setPaletteOpen(false)}
+      />
       {modal && (
         <div
           className="modal-backdrop"

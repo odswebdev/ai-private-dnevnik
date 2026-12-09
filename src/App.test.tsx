@@ -119,7 +119,7 @@ describe("dashboard scenarios", () => {
         ),
       ).toEqual([]);
 
-      await user.click(screen.getByRole("button", { name: "Открыть профиль" }));
+      await user.click(screen.getByRole("button", { name: /Открыть профиль/i }));
       const dialogResults = await axe.run(document.body, options);
       expect(
         dialogResults.violations.map(
@@ -193,7 +193,7 @@ describe("dashboard scenarios", () => {
   it("saves the profile and closes the dialog with Escape", async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole("button", { name: "Открыть профиль" }));
+    await user.click(screen.getByRole("button", { name: /Открыть профиль/i }));
     const dialog = screen.getByRole("dialog");
     const closeButton = within(dialog).getByRole("button", {
       name: "Закрыть окно",
@@ -216,7 +216,7 @@ describe("dashboard scenarios", () => {
     ).toBe("false");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Открыть профиль" }));
+    await user.click(screen.getByRole("button", { name: /Открыть профиль/i }));
     await user.clear(within(screen.getByRole("dialog")).getByLabelText("Имя"));
     await user.type(
       within(screen.getByRole("dialog")).getByLabelText("Имя"),
@@ -307,7 +307,7 @@ describe("dashboard scenarios", () => {
       screen.getByRole("button", { name: /Добавить профиль/ }).textContent,
     ).toContain("Добавить профиль");
 
-    await user.click(screen.getByRole("button", { name: "Открыть профиль" }));
+    await user.click(screen.getByRole("button", { name: /Открыть профиль/i }));
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText("Имя"), "Аня");
     fireEvent.change(within(dialog).getByLabelText("Дата рождения"), {
@@ -511,6 +511,74 @@ describe("интерактив и устойчивость", () => {
     await user.click(back);
     expect(document.documentElement.dataset.theme).toBe("aura");
     expect(localStorage.getItem("my-day-theme")).toBe("aura");
+  });
+
+  it("запоминает выбранный день и игнорирует дату из будущего", async () => {
+    const yesterday = iso(new Date(Date.now() - 86400000));
+    localStorage.setItem("my-day-selected-day", yesterday);
+    const first = render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    expect(screen.getByText("ВЫБРАННЫЙ ДЕНЬ")).toBeTruthy();
+    expect(localStorage.getItem("my-day-selected-day")).toBe(yesterday);
+    first.unmount();
+
+    localStorage.setItem(
+      "my-day-selected-day",
+      iso(new Date(Date.now() + 86400000)),
+    );
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    // день из будущего не восстанавливаем — открываем сегодня
+    expect(screen.getByText("СЕГОДНЯ")).toBeTruthy();
+  });
+
+  it("палитра команд открывается по Ctrl+K, фильтрует и выполняет команду", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+
+    await user.keyboard("{Control>}k{/Control}");
+    const dialog = await screen.findByRole("dialog", {
+      name: "Быстрые команды",
+    });
+    expect(document.documentElement.dataset.theme).toBe("aura");
+
+    await user.type(
+      within(dialog).getByRole("combobox"),
+      "светлая тема",
+    );
+    await user.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(document.documentElement.dataset.theme).toBe("dawn");
+    });
+    expect(screen.queryByRole("dialog", { name: "Быстрые команды" })).toBeNull();
+  });
+
+  it("карта месяца открывает день по клику", async () => {
+    const user = userEvent.setup();
+    const today = new Date();
+    // берём день, который точно есть в текущем месяце и не сегодняшний
+    const otherDay = today.getDate() === 1 ? 2 : 1;
+    const target = iso(
+      new Date(today.getFullYear(), today.getMonth(), otherDay),
+    );
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        habits: [
+          { id: "h1", title: "Разминка", color: "#e9bf83", createdAt: target },
+        ],
+        logs: { [target]: { h1: true } },
+      }),
+    );
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+
+    const heatmap = screen.getByRole("group", { name: /Отметки за/ });
+    await user.click(
+      within(heatmap).getByRole("button", { name: new RegExp(`отмечено 1 из 1`) }),
+    );
+    expect(screen.getByText("ВЫБРАННЫЙ ДЕНЬ")).toBeTruthy();
   });
 
   it("горячая клавиша d переключает тему", async () => {

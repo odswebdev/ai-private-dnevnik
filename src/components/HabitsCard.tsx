@@ -2,7 +2,7 @@ import type { CSSProperties, RefObject } from "react";
 import { Check, ListChecks, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Card } from "./Card";
 import { EmptyState } from "./EmptyState";
-import { formatDate } from "../lib/dates";
+import { formatDate, iso, monthDays } from "../lib/dates";
 import { rhythm as buildRhythm } from "../lib/habits";
 import type { Habit, Logs } from "../types";
 
@@ -41,6 +41,13 @@ export function HabitsCard({
 }: Props) {
   const completed = habits.filter((habit) => logs[habit.id]).length;
   const rhythm = buildRhythm(allLogs, habits, selected);
+  // Карта месяца: та же информация, что в столбиках за неделю, но видно
+  // весь месяц — где провалы, а где ровный ритм.
+  const monthStart = new Date(`${selected}T12:00:00`);
+  const monthCells = monthDays(monthStart);
+  const monthLabel = new Intl.DateTimeFormat("ru-RU", { month: "long" }).format(
+    monthStart,
+  );
 
   return (
     <Card
@@ -123,8 +130,56 @@ export function HabitsCard({
                   <span className="rhythm-bar" aria-hidden="true">
                     <i style={{ height: `${Math.max(ratio * 100, 4)}%` }} />
                   </span>
-                  <small aria-hidden="true">{day.weekday}</small>
+                  {/* День недели — декорация для глаза: подпись уже в aria-label,
+                      а текстовый узел спорил бы с ней (WCAG 2.5.3). */}
+                  <small aria-hidden="true" data-weekday={day.weekday} />
                 </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {habits.length > 0 && (
+        <div className="heatmap">
+          <div className="rhythm-head">
+            <span>Карта месяца</span>
+            <span>{monthLabel}</span>
+          </div>
+          <div
+            className="heatmap-grid"
+            role="group"
+            aria-label={`Отметки за ${monthLabel}`}
+          >
+            {monthCells.map((day, index) => {
+              if (!day)
+                return (
+                  <span
+                    className="heatmap-cell heatmap-cell--empty"
+                    key={`empty-${index}`}
+                    aria-hidden="true"
+                  />
+                );
+              const key = iso(day);
+              const done = Object.values(allLogs[key] || {}).filter(
+                Boolean,
+              ).length;
+              const ratio = habits.length ? done / habits.length : 0;
+              const level = done === 0 ? 0 : Math.min(4, Math.ceil(ratio * 4));
+              const label = `${formatDate(key)} — ${
+                habits.length ? `отмечено ${done} из ${habits.length}` : "нет привычек"
+              }`;
+              return (
+                <button
+                  key={key}
+                  className={`heatmap-cell${key === selected ? " is-selected" : ""}${key === today ? " is-today" : ""}`}
+                  type="button"
+                  style={{ "--level": level } as CSSProperties}
+                  onClick={() => onSelectDay(key)}
+                  aria-label={label}
+                  aria-pressed={key === selected}
+                  title={label}
+                />
               );
             })}
           </div>

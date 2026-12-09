@@ -10,7 +10,7 @@ import { Card } from "./Card";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { NewsSkeleton } from "./NewsSkeleton";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { rankNews } from "../lib/newsRanking";
 import type { Feedback, News, Profile } from "../types";
 
@@ -58,8 +58,34 @@ export function NewsFeed({
   onInterests,
 }: Props) {
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const listRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
   // Новый ответ ленты (обновление) снова начинаем с первой порции.
   useEffect(() => setLimit(PAGE_SIZE), [news]);
+
+  const hasMore = news.length > limit;
+
+  // Подгрузка по скроллу: внутри ленты стоит невидимый маркер, и как только
+  // он показался, догружаем следующую порцию. На десктопе корень — сама
+  // прокручиваемая лента, на мобильном — окно. Кнопка остаётся для клавиатуры
+  // и на случай, если IntersectionObserver недоступен.
+  useEffect(() => {
+    if (!hasMore || typeof IntersectionObserver === "undefined") return;
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+    const list = listRef.current;
+    const scrollable = list && list.scrollHeight > list.clientHeight + 8;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setLimit((value) => Math.min(value + PAGE_SIZE, news.length));
+        }
+      },
+      { root: scrollable ? list : null, rootMargin: "120px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, news.length, limit]);
 
   const { visible, matchedCount } = useMemo(
     () => ({
@@ -150,6 +176,7 @@ export function NewsFeed({
       {state === "ready" && (
         <div
           className="news-list"
+          ref={listRef}
           aria-label="Список новостей"
           role="region"
           tabIndex={0}
@@ -236,9 +263,10 @@ export function NewsFeed({
               </article>
             );
           })}
+          <div className="news-sentinel" ref={sentinelRef} aria-hidden="true" />
         </div>
       )}
-      {state === "ready" && visible.length < news.length && (
+      {state === "ready" && hasMore && (
         <button
           className="text-button news-more"
           type="button"

@@ -229,6 +229,10 @@ main,
   font-size: var(--text-sm);
 }
 
+.profile-action-initial::after {
+  content: attr(data-initial);
+}
+
 /* ---------- Верхний блок ---------- */
 
 main {
@@ -988,6 +992,10 @@ main {
 
 .habit-row > span {
   min-width: 0;
+  max-width: 100%;
+  /* Свой размер по тексту: иначе зачёркивание тянулось до кнопки удаления. */
+  width: fit-content;
+  justify-self: start;
   overflow-wrap: anywhere;
   font-size: var(--text-base);
   transition:
@@ -1136,11 +1144,70 @@ main {
   text-transform: uppercase;
 }
 
+.rhythm-day small::after {
+  content: attr(data-weekday);
+}
+
 .rhythm-day[data-selected="true"] small {
   color: var(--accent-ink);
 }
 
 /* Форма добавления */
+/* Невидимый маркер автоподгрузки внутри ленты. */
+.news-sentinel {
+  grid-column: 1 / -1;
+  height: 1px;
+}
+
+/* ---------- Карта месяца ---------- */
+
+.heatmap {
+  display: grid;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.heatmap-cell {
+  width: 100%;
+  height: 22px;
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  border-radius: 6px;
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--level, 0) * 22%),
+    transparent
+  );
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+}
+
+.heatmap-cell--empty {
+  border-color: transparent;
+  background: none;
+}
+
+.heatmap-cell:hover {
+  border-color: var(--accent-line);
+  transform: translateY(-1px);
+}
+
+.heatmap-cell.is-today {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.heatmap-cell.is-selected {
+  border-color: var(--accent-ink);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
 .add-habit {
   display: flex;
   gap: var(--sp-2);
@@ -2395,6 +2462,130 @@ main {
 
   .topbar--scrolled {
     background: var(--base);
+  }
+}
+
+/* ---------- Палитра команд ---------- */
+
+.palette-backdrop {
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+
+.palette {
+  width: min(560px, calc(100vw - 32px));
+  padding: var(--sp-2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r-lg);
+  /* Плотнее обычных карточек: панель должна читаться как отдельный слой. */
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--base) 92%, transparent),
+    color-mix(in srgb, var(--base-deep) 94%, transparent)
+  );
+  /* Префиксная форма — первой: сборщик оставляет последнюю из пары. */
+  -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(130%);
+  backdrop-filter: blur(var(--blur-glass)) saturate(130%);
+  box-shadow:
+    var(--shadow-3),
+    inset 0 1px 0 var(--glass-highlight);
+  animation: palette-in var(--dur-2) var(--ease-out) both;
+}
+
+.palette-input {
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+}
+
+.palette-input::placeholder {
+  color: var(--ink-3);
+}
+
+.palette-input:focus-visible {
+  outline: none;
+}
+
+.palette-list {
+  display: grid;
+  gap: 2px;
+  max-height: min(50vh, 340px);
+  margin: var(--sp-2) 0 0;
+  padding: 0 0 var(--sp-1);
+  overflow-y: auto;
+  list-style: none;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - 18px),
+    transparent
+  );
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 10px var(--sp-3);
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.palette-item[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.palette-item kbd {
+  flex-shrink: 0;
+}
+
+.palette-empty {
+  padding: var(--sp-3);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.palette-hint-touch {
+  display: none;
+}
+
+@media (hover: none) {
+  /* На тач-экране подсказки про Enter и Esc не нужны. */
+  .palette-hint-keys {
+    display: none;
+  }
+
+  .palette-hint-touch {
+    display: inline;
+  }
+}
+
+.palette-foot {
+  margin: var(--sp-2) 0 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink-3);
+  font-size: var(--text-2xs);
+}
+
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 

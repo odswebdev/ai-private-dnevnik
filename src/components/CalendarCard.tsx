@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import type { TouchEvent } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -39,6 +40,38 @@ export function CalendarCard({
 }: Props) {
   const days = monthDays(view);
   const dayRefs = useRef(new Map<string, HTMLButtonElement>());
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+
+  // Свайп по сетке на телефоне: влево — следующий день, вправо — предыдущий.
+  // Срабатывает только на явно горизонтальном жесте, вертикальная прокрутка
+  // страницы не страдает.
+  const shiftDay = (delta: number) => {
+    const next = new Date(`${selected}T12:00:00`);
+    next.setDate(next.getDate() + delta);
+    onSelect(iso(next));
+    if (
+      next.getMonth() !== view.getMonth() ||
+      next.getFullYear() !== view.getFullYear()
+    ) {
+      onViewChange(new Date(next.getFullYear(), next.getMonth(), 1));
+    }
+  };
+
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    shiftDay(dx < 0 ? 1 : -1);
+  };
   // День, на который нужно перевести фокус после ближайшего рендера.
   const pendingFocus = useRef<string | null>(null);
 
@@ -137,6 +170,8 @@ export function CalendarCard({
         className="calendar-grid"
         role="group"
         aria-label={`${monthName} ${view.getFullYear()}`}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
       >
         {days.map((day, index) => {
           const key = day ? iso(day) : `blank-${index}`;
