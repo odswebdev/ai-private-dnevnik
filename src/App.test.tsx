@@ -454,9 +454,10 @@ describe("dashboard scenarios", () => {
     expect(container.querySelectorAll(".die-face circle")).toHaveLength(0);
     await user.click(within(panel).getByRole("button", { name: /Бросить кубик/ }));
 
-    const value = Number(
-      within(panel).getByRole("button", { name: /Бросить кубик/ }).textContent,
-    );
+    // В кнопке только кубик: число читается по точкам и по подписи.
+    const button = within(panel).getByRole("button", { name: /Бросить кубик/ });
+    expect(button.textContent).toBe("");
+    const value = Number(/бросок: (\d)/.exec(button.getAttribute("aria-label") ?? "")?.[1]);
     expect(value).toBeGreaterThanOrEqual(1);
     expect(value).toBeLessThanOrEqual(6);
     expect(container.querySelectorAll(".die-face circle")).toHaveLength(value);

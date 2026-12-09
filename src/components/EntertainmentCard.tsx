@@ -142,10 +142,9 @@ export function EntertainmentCard({
             }
             title="Бросить кубик"
           >
-            <DieFace value={lastDice} />
-            <span key={`roll-${rolls.length}-${lastDice}`} className="dice-value">
-              {lastDice || "—"}
-            </span>
+            {/* Кубик на всю кнопку; выпавшее число читается по точкам,
+                дублируется в подписи кнопки и в тексте блока выше. */}
+            <DieFace key={`roll-${rolls.length}-${lastDice}`} value={lastDice} />
           </button>
         </div>
       </div>

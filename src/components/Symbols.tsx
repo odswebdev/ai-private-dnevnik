@@ -408,14 +408,14 @@ export function DieFace({ value }: { value?: number }) {
   const pips = value ? pipLayout[value] ?? [] : [];
   return (
     <svg
-      className="die-face"
+      className={`die-face${value ? "" : " die-face--empty"}`}
       viewBox="0 0 40 40"
       aria-hidden="true"
       focusable="false"
     >
       {/* верхняя и боковая грани — намёк на объём */}
-      <path d="M6 12 20 4l14 8-14 8Z" fill="currentColor" opacity="0.4" />
-      <path d="M34 12v16l-14 8v-16Z" fill="currentColor" opacity="0.25" />
+      <path d="M6 12 20 4l14 8-14 8Z" fill="currentColor" opacity="0.62" />
+      <path d="M34 12v16l-14 8v-16Z" fill="currentColor" opacity="0.42" />
       <rect
         x="6"
         y="12"
@@ -423,9 +423,8 @@ export function DieFace({ value }: { value?: number }) {
         height="24"
         rx="4.5"
         fill="currentColor"
-        opacity="0.55"
         stroke="currentColor"
-        strokeWidth="1.3"
+        strokeWidth="1.2"
       />
       {pips.map(([x, y], index) => (
         <circle
