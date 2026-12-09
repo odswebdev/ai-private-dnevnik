@@ -11,9 +11,12 @@ import { Card } from "./Card";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { NewsSkeleton } from "./NewsSkeleton";
+import type { MouseEvent as ReactMouseEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { rankNews } from "../lib/newsRanking";
+import { copyText } from "../lib/clipboard";
+import { isEmbedded } from "../lib/environment";
 import type { Feedback, News, Profile } from "../types";
 
 type Props = {
@@ -26,6 +29,8 @@ type Props = {
   onFeedback: (id: string, value: "like" | "dislike") => void;
   onReset: () => void;
   onInterests: () => void;
+  /** Сообщение для тоста: например, когда песочница не пускает вкладку. */
+  onNotify?: (message: string) => void;
 };
 
 function formatPublishedDate(value: string) {
@@ -58,6 +63,7 @@ export function NewsFeed({
   onFeedback,
   onReset,
   onInterests,
+  onNotify,
 }: Props) {
   const [limit, setLimit] = useState(PAGE_SIZE);
   // id раскрытой новости: лид показан целиком, под ним — разбор счёта.
@@ -99,6 +105,33 @@ export function NewsFeed({
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [hasMore, news.length, limit]);
+
+  /**
+   * Открытие новости. В обычном браузере работает сама ссылка с
+   * `target="_blank"`. В песочнице предпросмотра новые вкладки запрещены, и
+   * клик молча ничего не делал — тогда копируем ссылку и говорим об этом.
+   */
+  const openArticle = (
+    _event: ReactMouseEvent<HTMLAnchorElement>,
+    url: string,
+  ) => {
+    // В обычной вкладке ничего не перехватываем: target="_blank" открывает
+    // новость в новой вкладке сам.
+    if (!isEmbedded()) return;
+    // Во встроенном окне песочница может запретить новую вкладку. Через
+    // полсекунды проверяем фокус: если он остался у нас, вкладка не открылась —
+    // копируем ссылку и честно об этом говорим.
+    window.setTimeout(() => {
+      if (!document.hasFocus()) return;
+      void copyText(url).then((copied) =>
+        onNotify?.(
+          copied
+            ? "Встроенное окно не пустило новую вкладку — ссылка скопирована"
+            : `Новую вкладку блокирует предпросмотр. Ссылка: ${url}`,
+        ),
+      );
+    }, 600);
+  };
 
   /** Только устройства с настоящим курсором: на тач-экранах наведения нет. */
   const canHover = () =>
@@ -293,6 +326,7 @@ export function NewsFeed({
                         href={article.url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={(event) => openArticle(event, article.url)}
                       >
                         {article.title}
                       </a>
@@ -358,6 +392,7 @@ export function NewsFeed({
                         href={article.url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={(event) => openArticle(event, article.url)}
                       >
                         Открыть на сайте
                         <ExternalLink size={13} aria-hidden="true" />

@@ -6,6 +6,7 @@ import {
   Moon,
   Plus,
   Sun,
+  Upload,
   UserRound,
   X,
 } from "lucide-react";
@@ -33,6 +34,9 @@ import {
 } from "./hooks/useUi";
 import { useCountUp } from "./hooks/useCountUp";
 import { CommandPalette } from "./components/CommandPalette";
+import { ExportDialog } from "./components/ExportDialog";
+import { isRestrictedContext } from "./lib/environment";
+import { copyText } from "./lib/clipboard";
 import { streak as habitStreak } from "./lib/habits";
 
 const KEY = "my-day-dashboard-v1";
@@ -111,11 +115,14 @@ function defaultStore(): Store {
   };
 }
 
-function loadStore(): Store {
+/**
+ * Единая проверка стора: принимает что угодно (JSON из localStorage или из
+ * импортированного файла) и возвращает допустимый стор. Импорт проходит те же
+ * проверки типов, дат, лимитов и аватара, что и загрузка из хранилища.
+ */
+function sanitizeStore(parsed: unknown): Store {
   const base = defaultStore();
   try {
-    const rawValue = localStorage.getItem(KEY);
-    const parsed: unknown = rawValue ? JSON.parse(rawValue) : {};
     const raw: RecordValue = isRecord(parsed) ? parsed : {};
     const profile = isRecord(raw.profile) ? raw.profile : {};
     const rawHabits = Array.isArray(raw.habits) ? raw.habits.slice(0, 200) : [];
@@ -215,6 +222,16 @@ function loadStore(): Store {
     };
   } catch {
     return base;
+  }
+}
+
+function loadStore(): Store {
+  try {
+    const rawValue = localStorage.getItem(KEY);
+    return sanitizeStore(rawValue ? JSON.parse(rawValue) : {});
+  } catch {
+    // Битый JSON в хранилище не должен ломать приложение.
+    return defaultStore();
   }
 }
 
@@ -353,6 +370,31 @@ export default function App() {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState("");
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  // Резервная копия: текст копии и разобранный файл импорта.
+  const [exportDraft, setExportDraft] = useState<{
+    fileName: string;
+    text: string;
+  } | null>(null);
+  const [importDraft, setImportDraft] = useState<{
+    fileName: string;
+    store: Store;
+    habits: number;
+    days: number;
+  } | null>(null);
+  const [importError, setImportError] = useState("");
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const importConfirmRef = useRef<HTMLDivElement>(null);
+
+  // Подтверждение появляется внизу окна — подкручиваем к нему, иначе его
+  // легко не заметить.
+  useEffect(() => {
+    if (!importDraft) return;
+    const node = importConfirmRef.current;
+    // scrollIntoView есть не везде (например, в jsdom) — проверяем явно.
+    if (node && typeof node.scrollIntoView === "function") {
+      node.scrollIntoView({ block: "nearest" });
+    }
+  }, [importDraft]);
   const [habitModalDraft, setHabitModalDraft] = useState({
     title: "",
     color: palette[0],
@@ -656,29 +698,117 @@ export default function App() {
    * без сервера и аккаунта. Данные никуда не уходят — файл собирается в
    * браузере и сразу скачивается.
    */
+  const backup = () =>
+    JSON.stringify(
+      {
+        app: "my-day-dashboard",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        store,
+      },
+      null,
+      2,
+    );
+
+  const backupName = () => `my-day-${iso(new Date())}.json`;
+
+  /** Скачивание файла из строки. Возвращает false, если браузер не дал. */
+  const downloadJson = (text: string, fileName: string) => {
+    if (typeof URL.createObjectURL !== "function") return false;
+    try {
+      const url = URL.createObjectURL(
+        new Blob([text], { type: "application/json" }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const exportStore = () => {
-    if (typeof URL.createObjectURL !== "function") {
-      notify("Браузер не разрешил сохранить файл");
+    const text = backup();
+    const fileName = backupName();
+    // Во встроенном окне песочница может молча заблокировать скачивание,
+    // поэтому вместо «ничего не произошло» показываем копию целиком.
+    if (isRestrictedContext()) {
+      setModal(null);
+      setExportDraft({ fileName, text });
       return;
     }
-    const payload = {
-      app: "my-day-dashboard",
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      store,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `my-day-${iso(new Date())}.json`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (!downloadJson(text, fileName)) {
+      setModal(null);
+      setExportDraft({ fileName, text });
+      return;
+    }
     notify("Данные выгружены в JSON");
+  };
+
+  const readTextFile = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ""));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(file);
+    });
+
+  /** Разбор выбранного файла: те же проверки, что и у стора из хранилища. */
+  const handleImportFile = async (file: File | undefined) => {
+    setImportError("");
+    if (!file) return;
+    if (file.size > 4_000_000) {
+      setImportError("Файл больше 4 МБ — это не резервная копия");
+      return;
+    }
+    try {
+      const parsed: unknown = JSON.parse(await readTextFile(file));
+      const payload: unknown =
+        isRecord(parsed) && isRecord(parsed.store) ? parsed.store : parsed;
+      const looksLikeBackup =
+        isRecord(payload) &&
+        (isRecord(parsed) && parsed.app === "my-day-dashboard"
+          ? true
+          : "habits" in payload || "logs" in payload || "profile" in payload);
+      if (!isRecord(payload) || !looksLikeBackup) throw new Error("not a backup");
+      const next = sanitizeStore(payload);
+      setImportDraft({
+        fileName: file.name,
+        store: next,
+        habits: next.habits.length,
+        days: Object.keys(next.logs).length,
+      });
+    } catch {
+      setImportDraft(null);
+      setImportError(
+        "Не получилось прочитать файл: нужен JSON, сохранённый кнопкой «Экспорт в JSON».",
+      );
+    }
+  };
+
+  const applyImport = () => {
+    if (!importDraft) return;
+    setStore(importDraft.store);
+    setProfileDraft(importDraft.store.profile);
+    setUndoDelete(null);
+    setImportDraft(null);
+    setImportError("");
+    setModal(null);
+    notify("Данные загружены из файла");
+  };
+
+  const clearInterests = () => {
+    setStore((previous) => ({
+      ...previous,
+      profile: { ...previous.profile, interests: [] },
+    }));
+    setProfileDraft((previous) => ({ ...previous, interests: [] }));
+    notify("Интересы сброшены — лента идёт по свежести");
   };
 
   /** Общая часть двух способов добавления: из строки в плитке и из окна. */
@@ -1137,6 +1267,7 @@ export default function App() {
               setProfileDraft(store.profile);
               setModal("interests");
             }}
+            onNotify={notify}
           />
           <EntertainmentCard
             selected={selected}
@@ -1197,6 +1328,30 @@ export default function App() {
         commands={commands}
         onClose={() => setPaletteOpen(false)}
       />
+      {exportDraft && (
+        <ExportDialog
+          fileName={exportDraft.fileName}
+          text={exportDraft.text}
+          onDownload={() => {
+            // Двойная страховка: пробуем скачать и сразу кладём JSON в буфер,
+            // чтобы заблокированное скачивание не оставило пользователя ни с чем.
+            const started = downloadJson(exportDraft.text, exportDraft.fileName);
+            void copyText(exportDraft.text).then((copied) => {
+              if (!started) {
+                notify("Скачивание недоступно — JSON уже в буфере обмена");
+                return;
+              }
+              setExportDraft(null);
+              notify(
+                copied
+                  ? "Файл отправлен на скачивание, JSON ещё и в буфере обмена"
+                  : "Файл отправлен на скачивание",
+              );
+            });
+          }}
+          onClose={() => setExportDraft(null)}
+        />
+      )}
       {modal && (
         <div
           className="modal-backdrop"
@@ -1338,18 +1493,83 @@ export default function App() {
                     );
                   })()}
                 <div className="profile-export">
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={exportStore}
-                  >
-                    <Download size={15} aria-hidden="true" />
-                    Экспорт в JSON
-                  </button>
-                  <p className="profile-export-hint">
-                    Резервная копия: привычки, отметки, Таро и броски. Файл
-                    собирается в браузере и никуда не отправляется.
-                  </p>
+                  {/* Пока файл ждёт подтверждения, кнопки прячем: место нужно
+                      самому подтверждению, и выбрать второй файл нельзя. */}
+                  {importDraft ? null : (
+                    <>
+                      <div className="profile-export-actions">
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          onClick={exportStore}
+                        >
+                          <Download size={15} aria-hidden="true" />
+                          Экспорт в JSON
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          onClick={() => importInputRef.current?.click()}
+                        >
+                          <Upload size={15} aria-hidden="true" />
+                          Импорт из JSON
+                        </button>
+                      </div>
+                      <p className="profile-export-hint">
+                        Резервная копия: привычки, отметки, Таро и броски. Файл
+                        собирается в браузере и никуда не отправляется.
+                      </p>
+                    </>
+                  )}
+                  {/* hidden, а не .sr-only: иначе поле распирает окно. */}
+                  <input
+                    ref={importInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    hidden
+                    onChange={(event) => {
+                      void handleImportFile(event.target.files?.[0]);
+                      event.target.value = "";
+                    }}
+                  />
+                  {importDraft ? (
+                    <div
+                      className="import-confirm"
+                      role="group"
+                      aria-label="Подтверждение импорта"
+                      ref={importConfirmRef}
+                    >
+                      <p className="import-confirm-file">
+                        «{importDraft.fileName}»: привычек — {importDraft.habits},
+                        дней с отметками — {importDraft.days}
+                      </p>
+                      <p className="profile-export-hint">
+                        Текущие данные будут заменены целиком. Отменить это
+                        нельзя — сначала сделайте экспорт, если не уверены.
+                      </p>
+                      <div className="import-confirm-actions">
+                        <button
+                          type="button"
+                          className="primary-button"
+                          onClick={applyImport}
+                        >
+                          Заменить данные
+                        </button>
+                        <button
+                          type="button"
+                          className="ghost-button"
+                          onClick={() => setImportDraft(null)}
+                        >
+                          Не заменять
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                  {importError ? (
+                    <p className="field-hint field-hint--error" role="alert">
+                      {importError}
+                    </p>
+                  ) : null}
                 </div>
               </>
             )}
@@ -1433,6 +1653,16 @@ export default function App() {
                 </button>
               ))}
             </div>
+            {modal === "interests" ? (
+              <button
+                type="button"
+                className="text-button interest-reset"
+                onClick={clearInterests}
+                disabled={store.profile.interests.length === 0}
+              >
+                Сбросить интересы
+              </button>
+            ) : null}
             {modal === "interests" ? (
               <p className="interest-hint" aria-live="polite">
                 {store.profile.interests.length === 0

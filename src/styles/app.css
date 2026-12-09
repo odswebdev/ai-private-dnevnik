@@ -2761,15 +2761,19 @@ main {
   min-height: 36px;
 }
 
-/* Выгрузка стора в файл: компактной строкой внизу окна профиля. */
+/* Выгрузка и загрузка стора: компактным блоком внизу окна профиля. */
 .profile-export {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2) var(--sp-4);
+  display: grid;
+  gap: var(--sp-2);
   margin-bottom: var(--sp-3);
   padding-top: var(--sp-3);
   border-top: 1px solid var(--line-soft);
+}
+
+.profile-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
 }
 
 .profile-export .secondary-button {
@@ -2781,11 +2785,85 @@ main {
 }
 
 .profile-export-hint {
-  flex: 1 1 190px;
   margin: 0;
   color: var(--ink-3);
   font-size: var(--text-2xs);
   line-height: 1.45;
+}
+
+/* Подтверждение импорта: что внутри файла и чем это грозит. */
+.import-confirm {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+}
+
+.import-confirm-file {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.import-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.import-confirm-actions .primary-button,
+.import-confirm-actions .ghost-button {
+  min-height: 36px;
+}
+
+/* Сброс интересов — рядом с чипами, но не как обычная «кнопка действия». */
+.interest-reset {
+  margin-top: var(--sp-1);
+}
+
+/* ---------- Окно резервной копии ---------- */
+
+.export-dialog {
+  width: min(100%, 560px);
+}
+
+.export-hint {
+  margin: 0 0 var(--sp-3);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.export-hint strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.export-textarea {
+  width: 100%;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--base-deep) 45%, transparent);
+  color: var(--ink-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--text-2xs);
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.export-textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.export-download {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
 }
 
 .ghost-button {
@@ -2812,8 +2890,15 @@ main {
   font-size: var(--text-xs);
 }
 
+/* Сообщение об ошибке читается как фраза, а не как подпись-капслок. */
 .field-hint--error {
+  margin: 0 0 var(--sp-2);
   color: var(--danger, #f2b0a0);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  letter-spacing: 0.01em;
+  line-height: 1.45;
+  text-transform: none;
 }
 
 .habit-color-row {

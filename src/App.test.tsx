@@ -174,6 +174,101 @@ describe("dashboard scenarios", () => {
     delete (URL as unknown as Record<string, unknown>).revokeObjectURL;
   });
 
+  it("imports a backup file after confirmation and replaces the store", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    await user.click(screen.getByRole("button", { name: /Открыть профиль/i }));
+
+    const input = document.querySelector(
+      'input[accept="application/json,.json"]',
+    ) as HTMLInputElement;
+    expect(input).toBeTruthy();
+    const backup = {
+      app: "my-day-dashboard",
+      version: 1,
+      exportedAt: "2026-12-01T10:00:00.000Z",
+      store: {
+        profile: {
+          name: "Импорт",
+          birthDate: "1990-02-02",
+          interests: ["Наука"],
+          avatar: "",
+        },
+        habits: [
+          {
+            id: "i1",
+            title: "Из файла",
+            color: "#9ec49b",
+            createdAt: "2026-12-01",
+          },
+        ],
+        logs: { "2026-12-05": { i1: true } },
+        feedback: {},
+        tarot: {},
+        horoscope: {},
+        affirmations: {},
+        dice: {},
+      },
+    };
+    const file = new File([JSON.stringify(backup)], "backup.json", {
+      type: "application/json",
+    });
+    // Поле скрытое, поэтому меняем его напрямую.
+    fireEvent.change(input, { target: { files: [file] } });
+
+    // Перед заменой показываем, что внутри файла.
+    expect(await screen.findByText(/привычек — 1/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Заменить данные" }));
+
+    expect(await screen.findByText("Из файла")).toBeTruthy();
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+    expect(saved.profile.name).toBe("Импорт");
+    expect(saved.habits).toHaveLength(1);
+    expect(saved.logs["2026-12-05"]).toEqual({ i1: true });
+  });
+
+  it("rejects a file that is not a backup", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    await user.click(screen.getByRole("button", { name: /Открыть профиль/i }));
+    const input = document.querySelector(
+      'input[accept="application/json,.json"]',
+    ) as HTMLInputElement;
+    const file = new File(["{не json"], "bad.json", {
+      type: "application/json",
+    });
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(
+      await screen.findByText(/Не получилось прочитать файл/i),
+    ).toBeTruthy();
+    // Стор не тронут: привычка из прошлого состояния на месте.
+    expect(screen.queryByText("Из файла")).toBeNull();
+  });
+
+  it("resets interests from the interests dialog", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ profile: { interests: ["Наука", "Кино"] } }),
+    );
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+    await user.click(
+      screen.getByRole("button", { name: /Настроить интересы/i }),
+    );
+    const reset = await screen.findByRole("button", {
+      name: "Сбросить интересы",
+    });
+    await user.click(reset);
+    expect(
+      JSON.parse(localStorage.getItem(STORAGE_KEY)!).profile.interests,
+    ).toEqual([]);
+    expect(screen.getByText(/Пока не выбран ни один интерес/i)).toBeTruthy();
+    expect(reset.hasAttribute("disabled")).toBe(true);
+  });
+
   it("passes axe structure checks for the dashboard and profile dialog", async () => {
     const user = userEvent.setup();
     render(<App />);
