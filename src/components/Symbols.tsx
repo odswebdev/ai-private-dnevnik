@@ -406,15 +406,27 @@ const pipLayout: Record<number, [number, number][]> = {
 };
 
 /**
- * Кубик в изометрии: три грани с разной освещённостью и точками на передней.
- * Матрица `pipMatrix` ложит плоскую сетку точек на наклонную грань — точки
+ * Кубик в изометрии: три грани, у каждой свои точки.
+ * Матрицы «укладывают» плоскую сетку точек на наклонные грани — точки
  * становятся эллипсами, и кубик читается объёмным, а не нарисованным «в лоб».
+ * Грань с выпавшим числом подсвечена.
  */
-const pipMatrix = "matrix(0.16 0.08 0 0.2 8 14)";
+/** передняя грань (она же выпавшая): слева внизу */
+const frontMatrix = "matrix(0.16 0.08 0 0.2 8 14)";
+/** верхняя грань */
+const topMatrix = "matrix(0.16 -0.08 0.16 0.08 8 14)";
+/** правая грань */
+const sideMatrix = "matrix(0.16 -0.08 0 0.2 24 22)";
 
 export function DieFace({ value }: { value?: number }) {
   const pips = value ? pipLayout[value] ?? [] : [];
   const empty = !value;
+  // Соседние грани не повторяют выпавшее число — как у настоящего кубика.
+  const topValue = value ? (value % 6) + 1 : 0;
+  const sideValue = value ? ((value + 1) % 6) + 1 : 0;
+  const topPips = topValue ? pipLayout[topValue] ?? [] : [];
+  const sidePips = sideValue ? pipLayout[sideValue] ?? [] : [];
+
   return (
     <svg
       className={`die-face${empty ? " die-face--empty" : ""}`}
@@ -428,12 +440,12 @@ export function DieFace({ value }: { value?: number }) {
           <stop offset="1" stopColor="currentColor" stopOpacity="0.82" />
         </linearGradient>
         <linearGradient id="die-front" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="currentColor" stopOpacity="0.92" />
-          <stop offset="1" stopColor="currentColor" stopOpacity="0.7" />
+          <stop offset="0" stopColor="currentColor" stopOpacity="0.94" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0.72" />
         </linearGradient>
         <linearGradient id="die-side" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="currentColor" stopOpacity="0.55" />
-          <stop offset="1" stopColor="currentColor" stopOpacity="0.38" />
+          <stop offset="0" stopColor="currentColor" stopOpacity="0.5" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0.34" />
         </linearGradient>
       </defs>
 
@@ -454,14 +466,43 @@ export function DieFace({ value }: { value?: number }) {
           <ellipse cx="24" cy="44.5" rx="14" ry="2.6" fill="currentColor" opacity="0.18" />
           {/* верхняя грань */}
           <path d="M24 6 40 14 24 22 8 14Z" fill="url(#die-top)" />
+          <g data-face="top" transform={topMatrix} opacity="0.85">
+            {topPips.map(([x, y], index) => (
+              <circle
+                key={`top-${x}-${y}-${index}`}
+                cx={x}
+                cy={y}
+                r="8"
+                fill="var(--die-pip, #2a1020)"
+              />
+            ))}
+          </g>
           {/* правая грань */}
           <path d="M40 14v20l-16 8V22Z" fill="url(#die-side)" />
-          {/* передняя грань: она же несёт точки */}
-          <path d="M8 14v20l16 8V22Z" fill="url(#die-front)" />
-          <g transform={pipMatrix}>
+          <g data-face="side" transform={sideMatrix} opacity="0.7">
+            {sidePips.map(([x, y], index) => (
+              <circle
+                key={`side-${x}-${y}-${index}`}
+                cx={x}
+                cy={y}
+                r="8"
+                fill="var(--die-pip, #2a1020)"
+              />
+            ))}
+          </g>
+          {/* передняя грань: она же несёт выпавшее число */}
+          <path
+            className="die-face-front"
+            d="M8 14v20l16 8V22Z"
+            fill="url(#die-front)"
+            stroke="var(--die-highlight, #eec48c)"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          <g data-face="front" transform={frontMatrix}>
             {pips.map(([x, y], index) => (
               <circle
-                key={`${x}-${y}-${index}`}
+                key={`front-${x}-${y}-${index}`}
                 cx={x}
                 cy={y}
                 r="9"
@@ -474,8 +515,8 @@ export function DieFace({ value }: { value?: number }) {
             d="M24 6 40 14v20L24 42 8 34V14Z M8 14l16 8 16-8M24 22v20"
             fill="none"
             stroke="currentColor"
-            strokeWidth="0.8"
-            strokeOpacity="0.5"
+            strokeWidth="0.7"
+            strokeOpacity="0.45"
             strokeLinejoin="round"
           />
         </>

@@ -16,6 +16,11 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 
 const STORAGE_KEY = "my-day-dashboard-v1";
 
+/** Сколько всего точек нарисовано на кубике (все видимые грани). */
+function countHalf(container: HTMLElement) {
+  return container.querySelectorAll(".die-face circle").length;
+}
+
 // Дата публикации считается от текущего момента, иначе тест на причину
 // ранжирования («Свежее: менее суток») начинает падать на следующий день.
 function hoursAgo(hours: number) {
@@ -460,7 +465,10 @@ describe("dashboard scenarios", () => {
     const value = Number(/бросок: (\d)/.exec(button.getAttribute("aria-label") ?? "")?.[1]);
     expect(value).toBeGreaterThanOrEqual(1);
     expect(value).toBeLessThanOrEqual(6);
-    expect(container.querySelectorAll(".die-face circle")).toHaveLength(value);
+    // Точки есть на всех трёх гранях, но выпавшее число — только на передней.
+    const front = container.querySelectorAll('[data-face="front"] circle');
+    expect(front).toHaveLength(value);
+    expect(countHalf(container)).toBeGreaterThan(value);
   });
 
   it("reveals entertainment only after a click and personalises the horoscope", async () => {

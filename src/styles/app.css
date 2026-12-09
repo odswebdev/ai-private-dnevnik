@@ -1576,9 +1576,16 @@ main {
   opacity: 0.2;
 }
 
+/* Карта стоит справа внизу — рядом с кнопкой «Вытянуть ещё», а не поверх
+   всего блока: текст читается легче, знак остаётся крупным. */
 .block-art--tarot {
-  opacity: 0.16;
-  padding: 12px;
+  inset: auto 8px 4px auto;
+  width: auto;
+  height: 72%;
+  max-width: 48%;
+  aspect-ratio: 100 / 150;
+  opacity: 0.17;
+  padding: 0;
 }
 
 .block-art--tarot.is-reversed {
@@ -1692,6 +1699,11 @@ main {
   color: var(--ink);
   --die-pip: var(--base-deep, #2a1020);
   animation: dice-roll var(--dur-4) var(--ease-spring) both;
+}
+
+/* Выпавшая грань подсвечена акцентом — видно, какое число «лежит» сверху. */
+.die-face-front {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 55%, transparent));
 }
 
 /* До первого броска — только контур: «ещё не бросали». */
