@@ -1577,12 +1577,12 @@ main {
 }
 
 /* Карта стоит справа внизу — рядом с кнопкой «Вытянуть ещё», а не поверх
-   всего блока: текст читается легче, знак остаётся крупным. */
+   всего блока: текст читается легче, а низкая карта не спорит с кнопкой. */
 .block-art--tarot {
-  inset: auto 8px 4px auto;
+  inset: auto 8px 6px auto;
   width: auto;
-  height: 72%;
-  max-width: 48%;
+  height: 56%;
+  max-width: 42%;
   aspect-ratio: 100 / 150;
   opacity: 0.17;
   padding: 0;
@@ -1668,6 +1668,8 @@ main {
   display: grid;
   place-items: center;
   align-self: flex-start;
+  /* Перспектива нужна, чтобы переворот кубика читался объёмным. */
+  perspective: 620px;
   width: 84px;
   height: 84px;
   padding: 4px;
@@ -1691,19 +1693,41 @@ main {
   transform: translateY(0) scale(0.97);
 }
 
-/* Кубик на всю кнопку: число читается по точкам на передней грани. */
+/* Кубик на всю кнопку: выпавшее число лежит на верхней грани и читается
+   по точкам. При каждом броске компонент пересоздаётся (key по броску),
+   поэтому переворот проигрывается заново. */
 .die-face {
   width: 100%;
   height: 100%;
   /* Светлая грань и тёмные точки — как у настоящего кубика. */
   color: var(--ink);
   --die-pip: var(--base-deep, #2a1020);
-  animation: dice-roll var(--dur-4) var(--ease-spring) both;
+  overflow: visible;
+  transform-style: preserve-3d;
+  animation: dice-tumble 860ms var(--ease-out) both;
 }
 
-/* Выпавшая грань подсвечена акцентом — видно, какое число «лежит» сверху. */
-.die-face-front {
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 55%, transparent));
+/* Подложка активной грани: слабое неоновое свечение «изнутри». */
+.die-neon-fill {
+  fill: var(--die-neon, #6bf6ff);
+  opacity: 0.14;
+  animation: die-neon-breathe 2.4s ease-in-out infinite;
+}
+
+/* Неоновая граница выпавшей грани: бегущий пунктир + пульс толщины.
+   Две тени дают ядро и ореол — так линия читается как неон. */
+.die-neon-edge {
+  fill: none;
+  stroke: var(--die-neon, #6bf6ff);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-dasharray: 4.4 3.2;
+  filter:
+    drop-shadow(0 0 1.2px var(--die-neon, #6bf6ff))
+    drop-shadow(0 0 4.5px var(--die-neon, #6bf6ff));
+  animation:
+    die-neon-run 2.2s linear infinite,
+    die-neon-pulse 2.2s ease-in-out infinite;
 }
 
 /* До первого броска — только контур: «ещё не бросали». */
@@ -2101,14 +2125,60 @@ main {
   }
 }
 
-@keyframes dice-roll {
-  from {
+/* Бросок: кубик подпрыгивает, кувыркается в 3D и садится активной гранью
+   вверх. Полные обороты (360°) возвращают грань к исходной ориентации,
+   поэтому в конце видна та же изометрия, но с новым числом сверху. */
+@keyframes dice-tumble {
+  0% {
     opacity: 0;
-    transform: rotate(-160deg) scale(0.6);
+    transform: translateY(-9px) rotateX(-18deg) rotateY(62deg) rotateZ(-15deg) scale(0.76);
+  }
+  38% {
+    opacity: 1;
+    transform: translateY(-7px) rotateX(148deg) rotateY(-206deg) rotateZ(11deg) scale(0.9);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(2px) rotateX(320deg) rotateY(322deg) rotateZ(-6deg) scale(1.07);
+  }
+  85% {
+    transform: translateY(0) rotateX(360deg) rotateY(352deg) rotateZ(3deg) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotateX(360deg) rotateY(360deg) rotateZ(0deg) scale(1);
+  }
+}
+
+@keyframes die-neon-run {
+  from {
+    stroke-dashoffset: 0;
   }
   to {
+    /* четыре периода пунктира (4.4 + 3.2) — шов не виден */
+    stroke-dashoffset: -30.4;
+  }
+}
+
+@keyframes die-neon-pulse {
+  0%,
+  100% {
+    stroke-width: 1.5;
+    opacity: 0.78;
+  }
+  50% {
+    stroke-width: 2.5;
     opacity: 1;
-    transform: none;
+  }
+}
+
+@keyframes die-neon-breathe {
+  0%,
+  100% {
+    opacity: 0.1;
+  }
+  50% {
+    opacity: 0.26;
   }
 }
 

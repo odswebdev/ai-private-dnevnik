@@ -465,10 +465,23 @@ describe("dashboard scenarios", () => {
     const value = Number(/бросок: (\d)/.exec(button.getAttribute("aria-label") ?? "")?.[1]);
     expect(value).toBeGreaterThanOrEqual(1);
     expect(value).toBeLessThanOrEqual(6);
-    // Точки есть на всех трёх гранях, но выпавшее число — только на передней.
-    const front = container.querySelectorAll('[data-face="front"] circle');
-    expect(front).toHaveLength(value);
+    // Выпавшее число лежит на верхней (активной) грани — она и подсвечена.
+    const active = container.querySelector('[data-face="top"][data-active="true"]');
+    expect(active?.querySelectorAll("circle")).toHaveLength(value);
+    // На остальных видимых гранях тоже есть точки, и ни одна не повторяет
+    // выпавшее число — как у настоящего кубика.
+    const others = Array.from(
+      container.querySelectorAll('[data-face]:not([data-active="true"])'),
+    ).map((face) => face.querySelectorAll("circle").length);
+    expect(others).toHaveLength(2);
+    for (const count of others) {
+      expect(count).toBeGreaterThanOrEqual(1);
+      expect(count).toBeLessThanOrEqual(6);
+      expect(count).not.toBe(value);
+    }
     expect(countHalf(container)).toBeGreaterThan(value);
+    // Неоновая граница обводит именно активную грань.
+    expect(container.querySelector(".die-neon-edge")).toBeTruthy();
   });
 
   it("reveals entertainment only after a click and personalises the horoscope", async () => {

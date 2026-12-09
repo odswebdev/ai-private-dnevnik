@@ -409,22 +409,27 @@ const pipLayout: Record<number, [number, number][]> = {
  * Кубик в изометрии: три грани, у каждой свои точки.
  * Матрицы «укладывают» плоскую сетку точек на наклонные грани — точки
  * становятся эллипсами, и кубик читается объёмным, а не нарисованным «в лоб».
- * Грань с выпавшим числом подсвечена.
+ * Выпавшее число лежит на верхней грани: при броске кубик переворачивается,
+ * и сверху оказывается активная сторона — с неоновой границей.
  */
-/** передняя грань (она же выпавшая): слева внизу */
+/** левая (передняя) грань: u → вправо-вниз, v → вниз */
 const frontMatrix = "matrix(0.16 0.08 0 0.2 8 14)";
-/** верхняя грань */
+/** верхняя грань: u → вправо-вверх, v → вправо-вниз */
 const topMatrix = "matrix(0.16 -0.08 0.16 0.08 8 14)";
 /** правая грань */
 const sideMatrix = "matrix(0.16 -0.08 0 0.2 24 22)";
 
+/** Ромб верхней грани — контур активной стороны. */
+const topPath = "M24 6 40 14 24 22 8 14Z";
+
 export function DieFace({ value }: { value?: number }) {
-  const pips = value ? pipLayout[value] ?? [] : [];
   const empty = !value;
-  // Соседние грани не повторяют выпавшее число — как у настоящего кубика.
-  const topValue = value ? (value % 6) + 1 : 0;
+  // Соседние грани не повторяют выпавшее число — как у настоящего кубика,
+  // у которого видно сразу три стороны.
+  const frontValue = value ? (value % 6) + 1 : 0;
   const sideValue = value ? ((value + 1) % 6) + 1 : 0;
-  const topPips = topValue ? pipLayout[topValue] ?? [] : [];
+  const pips = value ? pipLayout[value] ?? [] : [];
+  const frontPips = frontValue ? pipLayout[frontValue] ?? [] : [];
   const sidePips = sideValue ? pipLayout[sideValue] ?? [] : [];
 
   return (
@@ -464,22 +469,9 @@ export function DieFace({ value }: { value?: number }) {
         <>
           {/* тень под кубиком — мягко «ставит» его на плитку */}
           <ellipse cx="24" cy="44.5" rx="14" ry="2.6" fill="currentColor" opacity="0.18" />
-          {/* верхняя грань */}
-          <path d="M24 6 40 14 24 22 8 14Z" fill="url(#die-top)" />
-          <g data-face="top" transform={topMatrix} opacity="0.85">
-            {topPips.map(([x, y], index) => (
-              <circle
-                key={`top-${x}-${y}-${index}`}
-                cx={x}
-                cy={y}
-                r="8"
-                fill="var(--die-pip, #2a1020)"
-              />
-            ))}
-          </g>
-          {/* правая грань */}
+          {/* правая грань — в тени */}
           <path d="M40 14v20l-16 8V22Z" fill="url(#die-side)" />
-          <g data-face="side" transform={sideMatrix} opacity="0.7">
+          <g data-face="side" transform={sideMatrix} opacity="0.72">
             {sidePips.map(([x, y], index) => (
               <circle
                 key={`side-${x}-${y}-${index}`}
@@ -490,22 +482,15 @@ export function DieFace({ value }: { value?: number }) {
               />
             ))}
           </g>
-          {/* передняя грань: она же несёт выпавшее число */}
-          <path
-            className="die-face-front"
-            d="M8 14v20l16 8V22Z"
-            fill="url(#die-front)"
-            stroke="var(--die-highlight, #eec48c)"
-            strokeWidth="1.4"
-            strokeLinejoin="round"
-          />
-          <g data-face="front" transform={frontMatrix}>
-            {pips.map(([x, y], index) => (
+          {/* левая грань */}
+          <path d="M8 14v20l16 8V22Z" fill="url(#die-front)" />
+          <g data-face="front" transform={frontMatrix} opacity="0.92">
+            {frontPips.map(([x, y], index) => (
               <circle
                 key={`front-${x}-${y}-${index}`}
                 cx={x}
                 cy={y}
-                r="9"
+                r="8"
                 fill="var(--die-pip, #2a1020)"
               />
             ))}
@@ -519,6 +504,22 @@ export function DieFace({ value }: { value?: number }) {
             strokeOpacity="0.45"
             strokeLinejoin="round"
           />
+          {/* активная грань: на ней лежит выпавшее число */}
+          <path d={topPath} fill="url(#die-top)" />
+          <path className="die-neon-fill" d={topPath} />
+          <g data-face="top" data-active="true" transform={topMatrix}>
+            {pips.map(([x, y], index) => (
+              <circle
+                key={`top-${x}-${y}-${index}`}
+                cx={x}
+                cy={y}
+                r="8"
+                fill="var(--die-pip, #2a1020)"
+              />
+            ))}
+          </g>
+          {/* неоновая граница активной грани: бегущий пунктир + пульс */}
+          <path className="die-neon-edge" d={topPath} />
         </>
       )}
     </svg>
