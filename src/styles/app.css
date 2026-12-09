@@ -242,7 +242,7 @@ main {
 
 .intro {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 300px) minmax(250px, 320px);
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 320px);
   align-items: stretch;
   gap: var(--sp-5);
   padding-block: clamp(var(--sp-6), 4vw, var(--sp-9)) var(--sp-6);
@@ -286,91 +286,6 @@ main {
   margin-top: var(--sp-4);
   color: var(--ink-3);
   font-size: var(--text-xs);
-}
-
-/* Плитка профиля в шапке страницы */
-.profile-pill {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--sp-3);
-  align-self: center;
-  padding: var(--sp-3) var(--sp-4);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--r-lg);
-  background: var(--glass);
-  backdrop-filter: blur(var(--blur-glass)) saturate(1.2);
-  box-shadow: var(--glass-shadow);
-  text-align: left;
-  transition:
-    transform var(--dur-2) var(--ease-out),
-    border-color var(--dur-2) var(--ease-out),
-    box-shadow var(--dur-2) var(--ease-out);
-}
-
-.profile-pill:hover {
-  border-color: var(--line-strong);
-  box-shadow: var(--shadow-2);
-  transform: translateY(-2px);
-}
-
-.profile-pill--empty {
-  border-style: dashed;
-  border-color: var(--line-strong);
-  background: transparent;
-}
-
-.profile-pill--empty .avatar {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  border: 1px dashed var(--accent-line);
-}
-
-.avatar {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: var(--r-pill);
-  background: var(--ink);
-  color: var(--ink-inverse);
-  font-family: var(--font-display);
-  font-size: var(--text-md);
-  line-height: 1;
-}
-
-.profile-text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.profile-text strong {
-  overflow: hidden;
-  font-size: var(--text-base);
-  font-weight: 600;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.profile-text span {
-  overflow: hidden;
-  color: var(--ink-3);
-  font-family: var(--font-label);
-  font-size: var(--text-2xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.profile-chevron {
-  color: var(--ink-3);
-  transition: transform var(--dur-2) var(--ease-out);
-}
-
-.profile-pill:hover .profile-chevron {
-  color: var(--accent);
-  transform: translateX(3px);
 }
 
 /* Сводка по дню */
@@ -2145,12 +2060,8 @@ main {
 
 @media (max-width: 1180px) {
   .intro {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
     gap: var(--sp-4);
-  }
-
-  .intro > div:first-child {
-    grid-column: 1 / -1;
   }
 
   /* Якоря не должны прятаться под липкой шапкой. */
@@ -2213,7 +2124,8 @@ main {
     gap: var(--sp-2);
   }
 
-  .brand span,
+  /* :not(.sr-only) — иначе вместе с подписью исчезало и имя ссылки-бренда. */
+  .brand span:not(.sr-only),
   .today-label,
   .shortcut-hint {
     display: none;
@@ -2240,7 +2152,6 @@ main {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .profile-pill,
   .day-overview {
     width: 100%;
   }
@@ -2423,8 +2334,7 @@ main {
 
   .card:hover,
   .entertainment-block:hover,
-  .dice-block:hover,
-  .profile-pill:hover {
+  .dice-block:hover {
     transform: none;
   }
 }
