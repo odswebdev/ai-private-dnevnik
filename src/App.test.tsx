@@ -341,6 +341,77 @@ describe("dashboard scenarios", () => {
   });
 
 
+  it("shows the uploaded photo as a round avatar in the header", async () => {
+    const png =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        profile: {
+          name: "Аня",
+          birthDate: "1995-07-25",
+          interests: ["Наука"],
+          avatar: png,
+        },
+      }),
+    );
+    const { container } = render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+
+    const avatar = container.querySelector(".profile-action-avatar");
+    expect(avatar?.getAttribute("src")).toBe(png);
+    // Фото декоративное: имя уже есть в подписи кнопки — скринридер не дублирует.
+    expect(avatar?.getAttribute("alt")).toBe("");
+    expect(
+      screen.getByRole("button", { name: /Аня: открыть профиль/i }),
+    ).toBeTruthy();
+  });
+
+  it("ignores a broken avatar from storage and keeps the icon", async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        profile: { name: "Аня", interests: [], avatar: "javascript:alert(1)" },
+      }),
+    );
+    const { container } = render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+
+    expect(container.querySelector(".profile-action-avatar")).toBeNull();
+    expect(container.querySelector(".profile-action-initial")).toBeTruthy();
+  });
+
+  it("adds a habit from the «Сегодня» block through a dialog", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("link", { name: "Новый городской проект" });
+
+    await user.click(
+      screen.getByRole("button", { name: /Добавить первую привычку/i }),
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByRole("heading", { name: "Новая привычка" }),
+    ).toBeTruthy();
+
+    const input = within(dialog).getByLabelText("Название");
+    expect(document.activeElement).toBe(input);
+
+    await user.type(input, "Прогулка 30 минут");
+    const color = within(dialog).getByRole("button", { name: "Цвет: терракота" });
+    await user.click(color);
+    expect(color.getAttribute("aria-pressed")).toBe("true");
+
+    await user.click(
+      within(dialog).getByRole("button", { name: /^Добавить$/ }),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await screen.findByText("Прогулка 30 минут")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Добавить привычку/i }),
+    ).toBeTruthy();
+  });
+
   it("reveals entertainment only after a click and personalises the horoscope", async () => {
     const user = userEvent.setup();
     localStorage.setItem(

@@ -217,6 +217,15 @@ main,
   transform: translateY(-1px);
 }
 
+.profile-action-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  object-fit: cover;
+  /* Тонкая светлая грань, чтобы светлое фото не сливалось с шапкой. */
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+}
+
 .profile-action-initial {
   display: grid;
   place-items: center;
@@ -381,6 +390,35 @@ main {
   );
   transform: translateX(-100%);
   animation: sheen 3.6s var(--ease-out) infinite;
+}
+
+.overview-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 var(--sp-2) 0 0;
+  color: var(--ink);
+  font-family: var(--font-label);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: var(--r-sm);
+  transition: color var(--dur-2) var(--ease-out);
+}
+
+.overview-add:hover {
+  color: var(--accent);
+}
+
+.overview-add svg {
+  color: var(--accent);
+}
+
+@media (pointer: coarse) {
+  .overview-add {
+    min-height: 44px;
+  }
 }
 
 .overview-foot {
@@ -2372,6 +2410,114 @@ main {
 
   .topbar--scrolled {
     background: var(--base);
+  }
+}
+
+/* ---------- Фото профиля и цвет привычки в окнах ---------- */
+
+.avatar-field {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  margin-bottom: var(--sp-3);
+}
+
+.avatar-preview {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--ink-inverse);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+}
+
+.avatar-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-preview--empty {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px dashed var(--accent-line);
+}
+
+.avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.avatar-actions .secondary-button {
+  min-height: 36px;
+}
+
+.ghost-button {
+  min-height: 36px;
+  padding: 0 var(--sp-2);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  border-radius: var(--r-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color var(--dur-2) var(--ease-out);
+}
+
+.ghost-button:hover {
+  color: var(--ink);
+}
+
+.avatar-field .field-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-family: inherit;
+  font-size: var(--text-xs);
+}
+
+.field-hint--error {
+  color: var(--danger, #f2b0a0);
+}
+
+.habit-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.habit-color-swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+  transition:
+    transform var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+.habit-color-swatch:hover {
+  transform: translateY(-1px);
+}
+
+.habit-color-swatch[aria-pressed="true"] {
+  /* Выбранный цвет видно и на светлой, и на сливовой подложке. */
+  border-color: var(--ink);
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .habit-color-swatch {
+    width: 44px;
+    height: 44px;
   }
 }
 

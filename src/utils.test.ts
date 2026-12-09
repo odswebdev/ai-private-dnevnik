@@ -15,6 +15,7 @@ import {
   tarotDeck,
   tarotReading,
 } from "./lib/entertainment";
+import { isAvatarData, AVATAR_MAX_DATA_LENGTH, fileToAvatar } from "./lib/image";
 import type { News } from "./types";
 
 describe("ageAndSign", () => {
@@ -82,7 +83,7 @@ describe("calendar and ranking", () => {
         publishedAt: new Date().toISOString(),
       },
     ];
-    const profile = { name: "", birthDate: "", interests: ["Наука"] };
+    const profile = { name: "", birthDate: "", interests: ["Наука"], avatar: "" };
     expect(sortNews(items, profile, { b: "dislike" })[0].id).toBe("a");
   });
 });
@@ -164,5 +165,43 @@ describe("interest matching", () => {
     ];
     expect(countMatches(news, ["Спорт"])).toBe(1);
     expect(countMatches(news, [])).toBe(0);
+  });
+});
+
+describe("isAvatarData", () => {
+  const png =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+  it("accepts a base64 image data url", () => {
+    expect(isAvatarData(png)).toBe(true);
+    expect(isAvatarData("data:image/webp;base64,UklGRiIAAABXRUJQVlA4")).toBe(true);
+  });
+
+  it("rejects anything that is not an image data url", () => {
+    expect(isAvatarData("")).toBe(false);
+    expect(isAvatarData("javascript:alert(1)")).toBe(false);
+    expect(isAvatarData("https://example.com/a.png")).toBe(false);
+    expect(isAvatarData("data:text/html;base64,PHNjcmlwdD4=")).toBe(false);
+    expect(isAvatarData(42)).toBe(false);
+    expect(isAvatarData(null)).toBe(false);
+  });
+
+  it("rejects an avatar that would not fit into localStorage", () => {
+    const huge = `data:image/png;base64,${"A".repeat(AVATAR_MAX_DATA_LENGTH)}`;
+    expect(isAvatarData(huge)).toBe(false);
+  });
+});
+
+describe("fileToAvatar", () => {
+  it("refuses a file that is not an image before touching the canvas", async () => {
+    const file = new File(["hello"], "notes.txt", { type: "text/plain" });
+    await expect(fileToAvatar(file)).rejects.toThrow(/не изображение/i);
+  });
+
+  it("refuses an image larger than the limit", async () => {
+    const big = new File([new Uint8Array(9 * 1024 * 1024)], "big.jpg", {
+      type: "image/jpeg",
+    });
+    await expect(fileToAvatar(big)).rejects.toThrow(/8 МБ/);
   });
 });

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Command, Moon, Sun, UserRound, X } from "lucide-react";
+import { Check, Command, Moon, Plus, Sun, UserRound, X } from "lucide-react";
 import type { News, Store } from "./types";
 import { ageAndSign, formatAge } from "./lib/astrology";
+import { AvatarError, fileToAvatar, isAvatarData } from "./lib/image";
 import { formatDate, iso, isValidIsoDate } from "./lib/dates";
 import { countMatches, sortNews } from "./lib/newsRanking";
 import {
@@ -52,6 +53,13 @@ const interests = [
 // Метки привычек: тёплые и холодные тона, читаемые на сливовом стекле
 // и на светлом «рассвете».
 const palette = ["#e9bf83", "#d98c72", "#a9c8d8", "#c3a2cf", "#9ec49b"];
+const paletteNames: Record<string, string> = {
+  "#e9bf83": "кремовый",
+  "#d98c72": "терракота",
+  "#a9c8d8": "небесный",
+  "#c3a2cf": "сирень",
+  "#9ec49b": "шалфей",
+};
 type RecordValue = Record<string, unknown>;
 type NewsFeedResponse = {
   status?: unknown;
@@ -78,7 +86,12 @@ function readStringMap(value: unknown): Record<string, string> {
 
 function defaultStore(): Store {
   return {
-    profile: { name: "", birthDate: "", interests: ["Технологии", "Культура"] },
+    profile: {
+      name: "",
+      birthDate: "",
+      interests: ["Технологии", "Культура"],
+      avatar: "",
+    },
     habits: [],
     logs: {},
     feedback: {},
@@ -181,6 +194,7 @@ function loadStore(): Store {
             ? profile.birthDate
             : "",
         interests: rawInterests,
+        avatar: isAvatarData(profile.avatar) ? profile.avatar : "",
       },
       habits,
       logs,
@@ -324,9 +338,16 @@ export default function App() {
   >("loading");
   const [newsReload, setNewsReload] = useState(0);
   const [habitDraft, setHabitDraft] = useState("");
-  const [modal, setModal] = useState<"profile" | "interests" | null>(null);
+  const [modal, setModal] = useState<"profile" | "interests" | "habit" | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [profileDraft, setProfileDraft] = useState(store.profile);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [habitModalDraft, setHabitModalDraft] = useState({
+    title: "",
+    color: palette[0],
+  });
   const [notice, setNotice] = useState("");
   // Последнее удаление: даём шанс передумать прямо из тоста.
   const [undoDelete, setUndoDelete] = useState<{
@@ -501,7 +522,9 @@ export default function App() {
           'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
         ) || [],
       );
-    getFocusable()[0]?.focus();
+    const initial =
+      dialog?.querySelector<HTMLElement>("[data-autofocus]") || getFocusable()[0];
+    initial?.focus();
 
     const handleDialogKeys = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -619,9 +642,10 @@ export default function App() {
     if (!keepUndo) setUndoDelete(null);
   };
 
-  const addHabit = () => {
-    const title = habitDraft.trim().slice(0, 80);
-    if (!title) return;
+  /** Общая часть двух способов добавления: из строки в плитке и из окна. */
+  const createHabit = (rawTitle: string, color: string) => {
+    const title = rawTitle.trim().slice(0, 80);
+    if (!title) return false;
     if (
       store.habits.some(
         (habit) =>
@@ -630,24 +654,38 @@ export default function App() {
       )
     ) {
       notify("Такая привычка уже есть");
-      return;
+      return false;
     }
     const id =
       typeof crypto !== "undefined" && "randomUUID" in crypto
         ? crypto.randomUUID()
         : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     update({
-      habits: [
-        ...store.habits,
-        {
-          id,
-          title,
-          color: palette[store.habits.length % palette.length],
-          createdAt: today,
-        },
-      ],
+      habits: [...store.habits, { id, title, color, createdAt: today }],
     });
-    setHabitDraft("");
+    return true;
+  };
+
+  const addHabit = () => {
+    if (createHabit(habitDraft, palette[store.habits.length % palette.length])) {
+      setHabitDraft("");
+    }
+  };
+
+  /** Окно «Новая привычка» из сводки дня: название + цвет. */
+  const openHabitModal = () => {
+    setHabitModalDraft({
+      title: habitDraft,
+      color: palette[store.habits.length % palette.length],
+    });
+    setModal("habit");
+  };
+
+  const addHabitFromModal = () => {
+    if (createHabit(habitModalDraft.title, habitModalDraft.color)) {
+      setModal(null);
+      notify(`Привычка «${habitModalDraft.title.trim()}» добавлена`);
+    }
   };
 
   const toggleHabit = (id: string) =>
@@ -719,6 +757,30 @@ export default function App() {
     update({ profile: { ...store.profile, interests: next } });
   };
 
+  /** Файл → маленький data URL. Ошибки показываем в самом окне, а не тостом. */
+  const handleAvatarFile = async (file: File | undefined) => {
+    if (!file) return;
+    setAvatarBusy(true);
+    setAvatarError("");
+    try {
+      const data = await fileToAvatar(file);
+      setProfileDraft((draft) => ({ ...draft, avatar: data }));
+    } catch (error) {
+      setAvatarError(
+        error instanceof AvatarError
+          ? error.message
+          : "Не получилось загрузить фото — попробуйте другое",
+      );
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const removeAvatar = () => {
+    setAvatarError("");
+    setProfileDraft((draft) => ({ ...draft, avatar: "" }));
+  };
+
   const saveProfile = () => {
     if (
       profileDraft.birthDate &&
@@ -739,6 +801,7 @@ export default function App() {
             ),
           ),
         ],
+        avatar: isAvatarData(profileDraft.avatar) ? profileDraft.avatar : "",
       },
     });
     setModal(null);
@@ -904,8 +967,17 @@ export default function App() {
             }
           >
             {/* Инициал рисуем через CSS: текстовый узел «А» спорил бы
-                с подписью кнопки (WCAG 2.5.3). */}
-            {store.profile.name ? (
+                с подписью кнопки (WCAG 2.5.3). Фото — декоративное: имя
+                уже есть в подписи кнопки. */}
+            {store.profile.avatar ? (
+              <img
+                className="profile-action-avatar"
+                src={store.profile.avatar}
+                alt=""
+                width={28}
+                height={28}
+              />
+            ) : store.profile.name ? (
               <span
                 className="profile-action-initial"
                 aria-hidden="true"
@@ -963,11 +1035,16 @@ export default function App() {
               <span style={{ width: `${habitProgress}%` }} />
             </div>
             <div className="overview-foot">
-              <span>
+              <button
+                className="overview-add"
+                type="button"
+                onClick={openHabitModal}
+              >
+                <Plus size={14} aria-hidden="true" />
                 {store.habits.length
-                  ? `${completedHabits} из ${store.habits.length} выполнено`
-                  : "Добавь первую привычку"}
-              </span>
+                  ? "Добавить привычку"
+                  : "Добавить первую привычку"}
+              </button>
               {currentStreak > 0 ? (
                 <span className="overview-streak">
                   серия · {currentStreak} дн.
@@ -1096,6 +1173,14 @@ export default function App() {
             aria-modal="true"
             aria-labelledby="modal-title"
             ref={modalRef}
+            onKeyDown={(event) => {
+              if (modal !== "habit" || event.key !== "Enter") return;
+              // Enter из любого поля окна добавляет привычку; на кнопках
+              // Enter и так вызывает click.
+              if ((event.target as HTMLElement).tagName === "BUTTON") return;
+              event.preventDefault();
+              addHabitFromModal();
+            }}
           >
             <button
               className="modal-close"
@@ -1104,12 +1189,74 @@ export default function App() {
             >
               <X size={18} />
             </button>
-            <p className="eyebrow">НАСТРОЙКИ</p>
+            <p className="eyebrow">
+              {modal === "habit" ? "ПРИВЫЧКИ" : "НАСТРОЙКИ"}
+            </p>
             <h2 id="modal-title">
-              {modal === "interests" ? "Интересы" : "Твой профиль"}
+              {modal === "interests"
+                ? "Интересы"
+                : modal === "habit"
+                  ? "Новая привычка"
+                  : "Твой профиль"}
             </h2>
             {modal === "profile" && (
               <>
+                <div className="avatar-field">
+                  <div
+                    className={`avatar-preview${profileDraft.avatar ? "" : " avatar-preview--empty"}`}
+                  >
+                    {profileDraft.avatar ? (
+                      <img src={profileDraft.avatar} alt="" width={72} height={72} />
+                    ) : (
+                      <UserRound size={26} aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="avatar-actions">
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => avatarInputRef.current?.click()}
+                      disabled={avatarBusy}
+                    >
+                      {avatarBusy
+                        ? "Готовим фото…"
+                        : profileDraft.avatar
+                          ? "Заменить фото"
+                          : "Загрузить фото"}
+                    </button>
+                    {profileDraft.avatar ? (
+                      <button
+                        type="button"
+                        className="ghost-button"
+                        onClick={removeAvatar}
+                      >
+                        Удалить фото
+                      </button>
+                    ) : null}
+                  </div>
+                  {/* hidden, а не .sr-only: у скрытого «по пикселю» поля
+                      оставался настоящий размер, и окно получало
+                      горизонтальную прокрутку. Открываем его кнопкой выше. */}
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    hidden
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={(event) => {
+                      void handleAvatarFile(event.target.files?.[0]);
+                      event.target.value = "";
+                    }}
+                  />
+                  <p className="field-hint">
+                    Квадратное фото обрежется по центру и сожмётся до 256 px.
+                    Хранится только в вашем браузере.
+                  </p>
+                  {avatarError ? (
+                    <p className="field-hint field-hint--error" role="alert">
+                      {avatarError}
+                    </p>
+                  ) : null}
+                </div>
                 <label>
                   Имя
                   <input
@@ -1154,6 +1301,51 @@ export default function App() {
                   })()}
               </>
             )}
+            {modal === "habit" ? (
+              <>
+                <label>
+                  Название
+                  <input
+                    data-autofocus
+                    value={habitModalDraft.title}
+                    maxLength={80}
+                    placeholder="Например, прогулка 30 минут"
+                    onChange={(event) =>
+                      setHabitModalDraft({
+                        ...habitModalDraft,
+                        title: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <p className="field-label" id="habit-color-label">
+                  Цвет в календаре
+                </p>
+                <div
+                  className="habit-color-row"
+                  role="group"
+                  aria-labelledby="habit-color-label"
+                >
+                  {palette.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      className="habit-color-swatch"
+                      style={{ background: color }}
+                      aria-label={`Цвет: ${paletteNames[color] ?? color}`}
+                      aria-pressed={habitModalDraft.color === color}
+                      onClick={() =>
+                        setHabitModalDraft({ ...habitModalDraft, color })
+                      }
+                    />
+                  ))}
+                </div>
+                <p className="field-hint">
+                  Отметки пойдут с выбранного дня — {formatDate(selected)}
+                </p>
+              </>
+            ) : (
+              <>
             <p className="field-label" id="interest-label">
               Что тебе интересно?
             </p>
@@ -1196,6 +1388,8 @@ export default function App() {
                   : `Совпадает с интересами: ${countMatches(news, store.profile.interests)} из ${news.length} материалов. Подборка обновляется сразу.`}
               </p>
             ) : null}
+              </>
+            )}
             <div className="modal-footer">
               <button
                 className="secondary-button"
@@ -1205,6 +1399,11 @@ export default function App() {
                     setModal(null);
                     return;
                   }
+                  // Закрытие окна профиля отменяет и несохранённое фото.
+                  if (modal === "profile") {
+                    setProfileDraft(store.profile);
+                    setAvatarError("");
+                  }
                   setModal(null);
                 }}
               >
@@ -1213,6 +1412,15 @@ export default function App() {
               {modal === "profile" ? (
                 <button className="primary-button" onClick={saveProfile}>
                   Сохранить
+                </button>
+              ) : null}
+              {modal === "habit" ? (
+                <button
+                  className="primary-button"
+                  onClick={addHabitFromModal}
+                  disabled={!habitModalDraft.title.trim()}
+                >
+                  Добавить
                 </button>
               ) : null}
             </div>

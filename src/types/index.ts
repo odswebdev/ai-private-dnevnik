@@ -1,4 +1,10 @@
-export type Profile = { name: string; birthDate: string; interests: string[] };
+export type Profile = {
+  name: string;
+  birthDate: string;
+  interests: string[];
+  /** Круглое фото-аватар: data URL (jpeg/webp, 256×256). Пустая строка — иконка. */
+  avatar: string;
+};
 export type Habit = {
   id: string;
   title: string;
