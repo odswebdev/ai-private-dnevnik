@@ -17,14 +17,14 @@
 ## Запуск
 
 ```bash
-npm install
+npm ci
 npm run dev      # http://localhost:5173
 npm run build    # production-сборка в dist/
 npm run preview  # локальный просмотр сборки
-npm test         # 42 теста: логика, сценарии UI, доступность
+npm test         # 62 теста: логика, сценарии UI, доступность
 ```
 
-Нужен Node.js `^20.19.0` или `>=22.12.0` (см. `engines`). В репозитории один lock-файл — `package-lock.json` (npm).
+Нужен Node.js `^20.19.0` или `>=22.12.0` (см. `engines`). В репозитории один lock-файл — `package-lock.json` (npm). Для воспроизводимой установки используйте `npm ci`. Тесты используют `src/test-setup.ts`, чтобы корректно эмулировать `localStorage` в Node/jsdom.
 
 ## Дизайн-система «Aura»
 
@@ -135,11 +135,58 @@ src/styles/app.css      — каркас, компоненты, адаптив, 
 
 В репозитории есть `.github/workflows/deploy.yml`: пуш в `main` собирает проект, гоняет тесты и публикует `dist` на Pages (в настройках репозитория нужно один раз выбрать Source → GitHub Actions). Сборка использует относительные пути (`base: "./"`), поэтому работает и в подпапке `/<репозиторий>/`, и просто из папки `dist`.
 
-```bash
-git remote add origin https://github.com/<логин>/<репозиторий>.git
+### Публикация впервые
+
+1. Создайте пустой публичный репозиторий на GitHub без автоматического README и `.gitignore`.
+2. В PowerShell из корня проекта выполните команды ниже, заменив URL:
+
+```powershell
+npm ci
+npm test
+npm run build
+
+git init
+git add .
+git commit -m "feat: complete personal calendar and news dashboard"
 git branch -M main
+git remote add origin https://github.com/<USERNAME>/<REPOSITORY>.git
 git push -u origin main
 ```
+
+3. Откройте GitHub: `Settings → Pages → Build and deployment → Source → GitHub Actions`.
+4. Перейдите во вкладку `Actions` и дождитесь успешного workflow `Deploy to GitHub Pages`.
+5. Откройте адрес `https://<USERNAME>.github.io/<REPOSITORY>/` и пройдите [проверочный сценарий](#проверочный-сценарий-по-заданию).
+
+Если remote уже добавлен, достаточно:
+
+```powershell
+npm ci
+npm test
+npm run build
+git add .
+git commit -m "chore: prepare submission"
+git push
+```
+
+Проверить remote и текущую ветку можно командами:
+
+```powershell
+git remote -v
+git branch --show-current
+git status
+```
+
+### Перед отправкой ссылки проверите
+
+- workflow завершился зелёным цветом;
+- GitHub Pages открывается по HTTPS;
+- новости загружаются или показывается честное состояние ошибки;
+- работают добавление привычки, отметка по выбранной дате и сохранение после F5;
+- изменяются интересы, реакции и порядок новостей;
+- доступны гороскоп, Таро, установка и кубик;
+- в репозитории нет `.env`, ключей, паролей, `node_modules`, `dist` и личных данных.
+
+Перед публичным production-релизом обязательно добавьте отдельный CI для Pull Request, закрепите версии GitHub Actions по SHA, включите Dependabot/проверку зависимостей и выполните браузерный smoke/a11y-прогон. На GitHub Pages нельзя задать HTTP security headers так же полно, как на сервере: для реального продукта добавьте CSP, Referrer-Policy и прочие заголовки через hosting/BFF. Публичный `rss2json` подходит для тестового задания, но для стабильного production лучше использовать собственный кэшируемый BFF/proxy с rate limiting и мониторингом.
 
 ## Проверочный сценарий (по заданию)
 
@@ -173,7 +220,7 @@ src/
     app.css                # каркас, компоненты, адаптив, анимации
   App.test.tsx, habits.test.ts, utils.test.ts
 .github/workflows/deploy.yml  # сборка и публикация на Pages
-screenshots/               # 9 скриншотов для сдачи
+screenshots/               # 10 скриншотов для сдачи
 ```
 
 ## Скриншоты
@@ -219,8 +266,9 @@ src/App.test.tsx    — 39 тестов: загрузка новостей, от
 
 Полная хронология — в [AI_HISTORY.md](AI_HISTORY.md): какие инструменты использовались, какие промпты давали результат, что пришлось переписать вручную и что исправлено по итогам ревью.
 
-## Известные ограничения
+## Известные ограничения и production-заметки
 
+- Приложение работает без backend, аккаунтов и авторизации: данные хранятся только в браузере на одном устройстве в открытом `localStorage`. Очистка данных браузера удалит профиль, привычки и реакции; экспорт JSON используйте как резервную копию. Не вводите чувствительные персональные данные.
 - Новости зависят от стороннего прокси `rss2json` — при недоступности лента честно показывает ошибку.
 - Ссылки Google News — редиректы, а не прямые URL издателей.
 - Интерфейс и лента только на русском; выбора стран нет.

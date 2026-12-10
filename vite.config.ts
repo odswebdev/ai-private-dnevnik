@@ -28,6 +28,12 @@ export default defineConfig({
     // и прогон падает с «Failed to start forks worker». Здесь же 41 тест
     // проходит за ~9 секунд вместо ~85.
     pool: "threads",
+    environmentOptions: {
+      jsdom: {
+        url: "http://localhost/",
+      },
+    },
+    setupFiles: ["./src/test-setup.ts"],
     testTimeout: 20000,
     hookTimeout: 20000,
   },
