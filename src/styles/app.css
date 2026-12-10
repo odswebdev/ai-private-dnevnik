@@ -32,7 +32,7 @@ main,
   align-items: center;
   gap: var(--sp-5);
   height: var(--header-h);
-  max-width: none;
+  max-width: var(--page-max);
   padding-inline: clamp(var(--sp-4), 3.2vw, var(--sp-8));
   border-bottom: 1px solid transparent;
   transition:
